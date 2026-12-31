@@ -10,11 +10,13 @@ import com.sandy.arttutor.ui.TutorActions.Id ;
 import com.sandy.arttutor.ui.common.Icons ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.common.ImageStore ;
+import com.sandy.arttutor.ui.common.PictureView.Zone ;
 import com.sandy.arttutor.ui.common.Prefs ;
 import com.sandy.arttutor.ui.common.SectionPanel ;
 import com.sandy.arttutor.ui.common.UserSplit ;
 import com.sandy.arttutor.ui.theme.UiKeys ;
 
+import javax.swing.AbstractAction ;
 import javax.swing.BorderFactory ;
 import javax.swing.Box ;
 import javax.swing.BoxLayout ;
@@ -23,6 +25,7 @@ import javax.swing.JLabel ;
 import javax.swing.JPanel ;
 import javax.swing.JPopupMenu ;
 import javax.swing.JToggleButton ;
+import javax.swing.KeyStroke ;
 import java.awt.BorderLayout ;
 import java.awt.Dimension ;
 import java.awt.FlowLayout ;
@@ -36,7 +39,7 @@ public class DisplayPanel extends SectionPanel {
 
     private final Preferences prefs = Preferences.userNodeForPackage( DisplayPanel.class ) ;
     private static final String PREF_PIP = "pictureInPicture", PREF_STRIP = "filmStripHeight",
-            PREF_LOOK = "look", PREF_PAN = "pan" ;
+            PREF_LOOK = "look", PREF_PAN = "pan", PREF_ZONES = "zones" ;
     private static final int    MARGIN = 12 ;
 
     private final PictureInPicture pip ;
@@ -62,7 +65,7 @@ public class DisplayPanel extends SectionPanel {
         grid  = GridOptions.load( prefs ) ;
         strip = new FilmStrip( model ) ;
 
-        view = new ZoomView( store, this::lookChanged ) ;
+        view = new ZoomView( store, this::lookChanged, this::setZone ) ;
         view.setOverlay( ( g, w, h ) -> grid.paint( g, w, h ) ) ;
         view.setMessage( "Choose a tutorial on the left, or make a new one" ) ;
 
@@ -133,7 +136,9 @@ public class DisplayPanel extends SectionPanel {
 
         model.addListener( e -> {
             if( e instanceof TutorEvent.TutorialOpened o && o.entry() != null ) {
-                if( opened ) view.setLook( ZoomView.Look.WHOLE ) ;       // the first one opens as it was left
+                view.setSelecting( false ) ;
+                showZone( Zone.parse( prefs.node( PREF_ZONES ).get( zoneKey(), "" ) ) ) ;
+                view.setLook( opened ? ZoomView.Look.WHOLE : loadLook() ) ;       // the first one opens as it was left
                 opened = true ;
             }
             else if( e instanceof TutorEvent.PictureChanged ) showPicture() ;
@@ -145,7 +150,14 @@ public class DisplayPanel extends SectionPanel {
         } ) ;
         showSpeed() ;
         view.setPanning( prefs.getBoolean( PREF_PAN, true ) ) ;
-        view.setLook( loadLook() ) ;
+        getInputMap( WHEN_IN_FOCUSED_WINDOW ).put( KeyStroke.getKeyStroke( "ESCAPE" ), "stopSelecting" ) ;
+        getActionMap().put( "stopSelecting", new AbstractAction() {
+            @Override
+            public void actionPerformed( java.awt.event.ActionEvent e ) {
+                view.setSelecting( false ) ;
+                showTitle() ;
+            }
+        } ) ;
         actions.get( Id.GRID ).putValue( javax.swing.Action.SELECTED_KEY, grid.showing() ) ;
     }
 
@@ -165,6 +177,7 @@ public class DisplayPanel extends SectionPanel {
         t.add( button( actions, Id.ZOOM_IN, Glyph.ZOOM_IN ) ) ;
         t.add( button( actions, Id.RESET_VIEW, Glyph.RESET ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.PAN ) ), Glyph.PAN ) ) ;
+        t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.FOCUS_ZONE ) ), Glyph.CROP ) ) ;
         t.add( Box.createHorizontalStrut( 14 ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.PIP ) ), Glyph.PICTURE_IN_PICTURE ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.GRID ) ), Glyph.GRID ) ) ;
@@ -178,12 +191,39 @@ public class DisplayPanel extends SectionPanel {
     public void resetView()        { view.setLook( ZoomView.Look.WHOLE ) ; }
     public void togglePan()        { view.setPanning( !view.isPanning() ) ; }
 
+    /** Starts drawing a focus zone; or, if there is one or it is being drawn, goes back to the whole picture. */
+    public void toggleZone() {
+        if( view.isSelecting() )                     view.setSelecting( false ) ;
+        else if( !view.getZone().equals( Zone.ALL ) ) setZone( Zone.ALL ) ;
+        else                                          view.setSelecting( model.getOpen() != null ) ;
+        showTitle() ;
+    }
+
+    /** Makes this part of every picture fill the display, for this tutorial from now on. */
+    private void setZone( Zone z ) {
+        prefs.node( PREF_ZONES ).put( zoneKey(), z.toText() ) ;
+        Prefs.flush( prefs ) ;
+        showZone( z ) ;
+        view.setLook( ZoomView.Look.WHOLE ) ;
+        showTitle() ;
+    }
+
+    private void showZone( Zone z ) {
+        view.setZone( z ) ;
+        pip.setZone( z ) ;                      // the same part, to compare like with like
+    }
+
+    private String zoneKey() {
+        return Prefs.key( model.getOpen().folder() ) ;
+    }
+
     private void lookChanged() {
         ZoomView.Look l = view.getLook() ;
         zoom.setText( Math.round( l.zoom() * 100 ) + "%" ) ;
         actions.get( Id.ZOOM_IN )   .setEnabled( l.zoom() < ZoomView.MAX ) ;
         actions.get( Id.ZOOM_OUT )  .setEnabled( l.zoom() > 1 ) ;
         actions.get( Id.RESET_VIEW ).setEnabled( l.zoom() > 1 ) ;
+        actions.get( Id.FOCUS_ZONE ).putValue( javax.swing.Action.SELECTED_KEY, view.isSelecting() || !view.getZone().equals( Zone.ALL ) ) ;
         actions.get( Id.PAN ).putValue( javax.swing.Action.SELECTED_KEY, view.isPanning() ) ;
         prefs.put( PREF_LOOK, l.zoom() + "," + l.x() + "," + l.y() ) ;
         prefs.putBoolean( PREF_PAN, view.isPanning() ) ;
@@ -273,11 +313,18 @@ public class DisplayPanel extends SectionPanel {
             return ;
         }
         view.setFile( model.displayedFile().orElse( null ) ) ;
+        showTitle() ;
         int i = model.getStage(), n = model.getStages().size() ;
-        setSubtitle( model.getShown() == Shown.STAGE
+        for( int k = 1; k <= AHEAD && i + k < n; k++ ) store.prepare( model.getOpen().file( model.getStages().get( i + k ) ) ) ;
+    }
+
+    private void showTitle() {
+        if( model.getOpen() == null ) return ;
+        int i = model.getStage(), n = model.getStages().size() ;
+        String t = ( model.getShown() == Shown.STAGE
                      ? "Stage " + ( i + 1 ) + " of " + n + " · " + TimeCode.label( model.getStages().get( i ).time() ) + " in the video"
                      : model.getShown().title() ) ;
-        for( int k = 1; k <= AHEAD && i + k < n; k++ ) store.prepare( model.getOpen().file( model.getStages().get( i + k ) ) ) ;
+        setSubtitle( view.isSelecting() ? "Drag over the part to focus on (Esc to stop)" : view.getZone().equals( Zone.ALL ) ? t : t + " · focus zone" ) ;
     }
 
     private void showSpeed() {

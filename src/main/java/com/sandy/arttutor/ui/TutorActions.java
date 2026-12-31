@@ -30,7 +30,7 @@ public final class TutorActions {
     public enum Id {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, EXIT,
         THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID, PIP, PIN_DISPLAYED,
-        ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN,
+        ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
         PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL,
         ABOUT
     }
@@ -48,6 +48,7 @@ public final class TutorActions {
         void zoom( int steps ) ;
         void resetView() ;
         void togglePan() ;
+        void toggleZone() ;
         void requestExit() ;
         void showAbout() ;
     }
@@ -83,6 +84,8 @@ public final class TutorActions {
         define( Id.ZOOM_OUT,         "Zoom out",         key( KeyEvent.VK_MINUS, MENU ),  () -> host.zoom( -1 ), "Also −, or scroll with ⌘ held" ) ;
         define( Id.RESET_VIEW,       "Reset view",       key( KeyEvent.VK_0, MENU ),      host::resetView,        "Show the whole picture again (0)" ) ;
         define( Id.PAN,              "Pan",              null, host::togglePan, "When zoomed in, drag or scroll to move the picture. Turn off to hold it still." ) ;
+        define( Id.FOCUS_ZONE,       "Focus zone",       null, host::toggleZone,
+                "Drag over a part of the picture to see only that part of every picture; again for the whole (Z)" ) ;
         define( Id.PIP,              "Picture in picture", null, () -> model.setPinShowing( !model.isPinShowing() ),
                 "Compare with another picture in a small window (P). Right-click any picture to choose it." ) ;
         define( Id.PIN_DISPLAYED,    "Show this picture in picture-in-picture", null, () -> model.pin( new Pin( model.getShown(),
@@ -139,6 +142,7 @@ public final class TutorActions {
         get( Id.REVEAL )  .setEnabled( open ) ;
         get( Id.PIN_DISPLAYED ).setEnabled( open ) ;
         get( Id.PIP ).setEnabled( open ) ;
+        get( Id.FOCUS_ZONE ).setEnabled( open ) ;
         get( Id.PIP ).putValue( Action.SELECTED_KEY, model.isPinShowing() ) ;
         get( Id.SHOW_ORIGINAL ).setEnabled( model.picture( Shown.REFERENCE ).isPresent() ) ;
         get( Id.SHOW_FINAL )   .setEnabled( model.picture( Shown.FINAL ).isPresent() ) ;

@@ -8,6 +8,11 @@ public final class Prefs {
 
     private Prefs() {}
 
+    /** A key for something remembered about one folder. Keys are limited in length, and paths aren't. */
+    public static String key( File folder ) {
+        return Integer.toHexString( folder.getPath().hashCode() ) ;
+    }
+
     /** Writes the preferences to disk now, rather than when Java gets round to it. */
     public static void flush( Preferences prefs ) {
         try {

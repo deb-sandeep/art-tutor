@@ -7,7 +7,7 @@
 
 ## 1.1 — comparing and arranging (done)
 - Minimise, hide, maximise and restore on every pane; resizable film strip
-- Picture-in-picture, zoom and pan
+- Picture-in-picture, zoom and pan, focus zone
 - Every setting saved as it changes
 
 ## Ideas

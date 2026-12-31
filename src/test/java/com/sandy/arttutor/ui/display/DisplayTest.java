@@ -1,6 +1,7 @@
 package com.sandy.arttutor.ui.display;
 
 import com.sandy.arttutor.ui.common.ImageStore ;
+import com.sandy.arttutor.ui.common.PictureView.Zone ;
 import com.sandy.arttutor.ui.display.PictureInPicture.Place ;
 import com.sandy.arttutor.ui.display.ZoomView.Look ;
 import org.junit.Test ;
@@ -22,8 +23,10 @@ public class DisplayTest {
 
     // ---------------- Zoom ----------------
 
-    private static ZoomView view() {
-        ZoomView v = new ZoomView( new ImageStore( 0, 2 ), () -> {} ) ;
+    private Zone zone ;
+
+    private ZoomView view() {
+        ZoomView v = new ZoomView( new ImageStore( 0, 2 ), () -> {}, z -> zone = z ) ;
         v.setImage( PICTURE ) ;
         v.setSize( 800, 600 ) ;
         return v ;
@@ -60,6 +63,45 @@ public class DisplayTest {
         v.setPanning( false ) ;
         drag( v, 400, 300, 100, 100 ) ;
         assertEquals( "held still", new Point( 0, 0 ), v.picture().getLocation() ) ;
+    }
+
+    @Test
+    public void drawsAFocusZone() {
+        ZoomView v = view() ;                      // the picture is at 0,100 and 800 × 400
+        v.setSelecting( true ) ;
+        drag( v, 300, 300, 303, 303 ) ;
+        assertNull( "a click is not a zone", zone ) ;
+        assertTrue( v.isSelecting() ) ;
+        drag( v, 200, 200, 400, 300 ) ;
+        assertEquals( 0.25, zone.x(), 0.002 ) ;
+        assertEquals( 0.25, zone.y(), 0.002 ) ;
+        assertEquals( 0.25, zone.width(), 0.002 ) ;
+        assertEquals( 0.25, zone.height(), 0.002 ) ;
+        assertFalse( v.isSelecting() ) ;
+        v.setSelecting( true ) ;
+        drag( v, 700, 400, 5000, 5000 ) ;
+        assertEquals( "stops at the picture's edge", 1, zone.x() + zone.width(), 1e-6 ) ;
+        assertEquals( zone, Zone.parse( zone.toText() ) ) ;
+        assertEquals( Zone.ALL, Zone.parse( "0.5,0.5,0.9,0.9" ) ) ;
+    }
+
+    /** Only the zone is painted, it fills the view, and the grid stays where it is on the whole picture. */
+    @Test
+    public void theZoneFillsTheView() {
+        BufferedImage quarters = new BufferedImage( 200, 100, BufferedImage.TYPE_INT_RGB ) ;
+        for( int y = 0; y < 100; y++ ) for( int x = 0; x < 200; x++ ) quarters.setRGB( x, y, x < 100 ? 0xFF0000 : y < 50 ? 0x00FF00 : 0x0000FF ) ;
+        ZoomView v = view() ;
+        v.setImage( quarters ) ;
+        v.setZone( new Zone( 0.5, 0.5, 0.5, 0.5 ) ) ;
+        v.setOverlay( ( g, w, h ) -> new GridOptions( true, 4, java.awt.Color.WHITE ).paint( g, w, h ) ) ;
+        assertEquals( new Rectangle( 0, 100, 800, 400 ), v.picture() ) ;
+        BufferedImage out = new BufferedImage( 800, 600, BufferedImage.TYPE_INT_RGB ) ;
+        v.paint( out.createGraphics() ) ;
+        for( int x : new int[]{ 20, 200, 700 } ) assertEquals( 0x0000FF, out.getRGB( x, 300 ) & 0xFFFFFF ) ;
+        assertEquals( "nothing outside it", 0, out.getRGB( 200, 90 ) & 0xFFFFFF ) ;
+        assertEquals( "the grid line three quarters across", 0xFFFFFF, out.getRGB( 400, 300 ) & 0xFFFFFF ) ;
+        v.zoom( 2 ) ;
+        assertTrue( "and it can be zoomed", v.picture().width > 1200 ) ;
     }
 
     // ---------------- Picture in picture ----------------

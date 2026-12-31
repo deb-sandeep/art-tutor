@@ -155,13 +155,8 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
 
     /** Opens a tutorial at the stage it was last left at, with the picture that was pinned. */
     private void open( Entry e ) {
-        String key = stageKey( e.folder() ) ;
+        String key = Prefs.key( e.folder() ) ;
         model.open( e, prefs.node( PREF_STAGES ).getInt( key, 0 ), Pin.parse( prefs.node( PREF_PINS ).get( key, "" ) ) ) ;
-    }
-
-    /** Preference keys are limited in length, and paths aren't. */
-    private static String stageKey( File folder ) {
-        return Integer.toHexString( folder.getPath().hashCode() ) ;
     }
 
     private void setWorkspace( File root ) {
@@ -253,6 +248,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     @Override public void toggleMaximized()          { panes.toggleMaximized( Panes.Pane.DISPLAY ) ; }
     @Override public void zoom( int steps )          { display.zoom( steps ) ; }
     @Override public void resetView()                { display.resetView() ; }
+    @Override public void toggleZone()               { display.toggleZone() ; }
     @Override public void togglePan()                { display.togglePan() ; }
     @Override public void showAllPanes()             { panes.showAll() ; }
 
@@ -286,8 +282,8 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         if( !max ) prefs.put( PREF_BOUNDS, getX() + "," + getY() + "," + getWidth() + "," + getHeight() ) ;
         if( model.getOpen() != null ) {
             prefs.put( PREF_TUTORIAL, model.getOpen().folder().getPath() ) ;
-            prefs.node( PREF_STAGES ).putInt( stageKey( model.getOpen().folder() ), model.getStage() ) ;
-            prefs.node( PREF_PINS ).put( stageKey( model.getOpen().folder() ), model.getPin().toText() ) ;
+            prefs.node( PREF_STAGES ).putInt( Prefs.key( model.getOpen().folder() ), model.getStage() ) ;
+            prefs.node( PREF_PINS ).put( Prefs.key( model.getOpen().folder() ), model.getPin().toText() ) ;
         }
         Prefs.flush( prefs ) ;
     }

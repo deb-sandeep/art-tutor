@@ -3,17 +3,23 @@ package com.sandy.arttutor.ui.display;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView ;
 
+import java.awt.Color ;
 import java.awt.Cursor ;
+import java.awt.Graphics ;
+import java.awt.Graphics2D ;
 import java.awt.Point ;
 import java.awt.Rectangle ;
 import java.awt.event.MouseAdapter ;
 import java.awt.event.MouseEvent ;
 import java.awt.event.MouseWheelEvent ;
+import java.awt.geom.Area ;
+import java.util.function.Consumer ;
 
 /**
  * The picture on display, which can be zoomed in from its fitted size and
  * moved about by dragging or scrolling. The part in view stays the same when
  * another picture is shown, so that a detail can be followed through the stages.
+ * The user can also draw a focus zone: then that part is all there is to see.
  */
 class ZoomView extends PictureView {
 
@@ -36,27 +42,49 @@ class ZoomView extends PictureView {
     private boolean panning = true ;
     private Point   from ;
     private Rectangle was ;
+    private final Consumer<Zone> onZone ;
+    private boolean   selecting ;
+    private Rectangle band ;              // the zone being drawn
 
-    /** @param onLook called when the user zooms or moves the picture */
-    ZoomView( ImageStore store, Runnable onLook ) {
+    /**
+     * @param onLook called when the user zooms or moves the picture
+     * @param onZone takes the zone the user has drawn
+     */
+    ZoomView( ImageStore store, Runnable onLook, Consumer<Zone> onZone ) {
         super( store ) ;
+        this.onZone = onZone ;
         this.onLook = onLook ;
         MouseAdapter m = new MouseAdapter() {
             @Override
             public void mousePressed( MouseEvent e ) {
-                if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 || !canPan() ) return ;
+                if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 || !selecting && !canPan() ) return ;
                 from = e.getPoint() ;
                 was  = picture() ;
             }
 
             @Override
             public void mouseDragged( MouseEvent e ) {
-                if( from != null ) moveTo( was.x + e.getX() - from.x, was.y + e.getY() - from.y ) ;
+                if( from == null ) return ;
+                if( selecting ) {
+                    band = new Rectangle( from ) ;
+                    band.add( e.getPoint() ) ;
+                    band = band.intersection( picture() ) ;
+                    repaint() ;
+                }
+                else moveTo( was.x + e.getX() - from.x, was.y + e.getY() - from.y ) ;
             }
 
             @Override
             public void mouseReleased( MouseEvent e ) {
                 from = null ;
+                Rectangle b = band, r = picture() ;
+                band = null ;
+                repaint() ;
+                if( !selecting || b == null || b.width < 12 || b.height < 12 ) return ;      // a click, not a zone
+                setSelecting( false ) ;
+                Zone z = getZone() ;
+                onZone.accept( new Zone( z.x() + z.width()  * ( b.x - r.x ) / r.width, z.y() + z.height() * ( b.y - r.y ) / r.height,
+                                         z.width() * b.width / r.width, z.height() * b.height / r.height ) ) ;
             }
 
             @Override
@@ -81,9 +109,35 @@ class ZoomView extends PictureView {
 
     void setLook( Look l ) {
         look = l ;
-        setCursor( Cursor.getPredefinedCursor( canPan() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR ) ) ;
+        setCursor( Cursor.getPredefinedCursor( selecting ? Cursor.CROSSHAIR_CURSOR : canPan() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR ) ) ;
         repaint() ;
         onLook.run() ;
+    }
+
+    /** Lets the user draw a focus zone with the next drag, or stops that. */
+    void setSelecting( boolean b ) {
+        selecting = b ;
+        from      = null ;
+        band      = null ;
+        setLook( look ) ;
+    }
+
+    boolean isSelecting() {
+        return selecting ;
+    }
+
+    @Override
+    protected void paintComponent( Graphics g0 ) {
+        super.paintComponent( g0 ) ;
+        if( band == null ) return ;
+        Graphics2D g = (Graphics2D) g0.create() ;
+        Area outside = new Area( picture() ) ;
+        outside.subtract( new Area( band ) ) ;
+        g.setColor( new Color( 0, 0, 0, 110 ) ) ;
+        g.fill( outside ) ;
+        g.setColor( Color.WHITE ) ;
+        g.draw( band ) ;
+        g.dispose() ;
     }
 
     /** Whether dragging and scrolling move the picture; off to hold it still. */

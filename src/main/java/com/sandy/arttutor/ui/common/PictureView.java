@@ -22,7 +22,34 @@ import java.io.File ;
  */
 public class PictureView extends JComponent {
 
-    /** Draws over the picture; the graphics' origin is its top-left corner. */
+    /** A part of a picture, as shares of its width and height, so that it is the same part of every picture. */
+    public record Zone( double x, double y, double width, double height ) {
+
+        public static final Zone ALL = new Zone( 0, 0, 1, 1 ) ;
+
+        public Zone {
+            if( !( x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1.000001 && y + height <= 1.000001 ) ) {
+                throw new IllegalArgumentException( "not a part of a picture" ) ;
+            }
+        }
+
+        public String toText() {
+            return x + "," + y + "," + width + "," + height ;
+        }
+
+        /** @return ALL if the text isn't a zone */
+        public static Zone parse( String text ) {
+            try {
+                String[] p = text.split( "," ) ;
+                return new Zone( Double.parseDouble( p[0] ), Double.parseDouble( p[1] ), Double.parseDouble( p[2] ), Double.parseDouble( p[3] ) ) ;
+            }
+            catch( RuntimeException e ) {
+                return ALL ;
+            }
+        }
+    }
+
+    /** Draws over the picture; the graphics' origin is its top-left corner, which a zone may leave out of sight. */
     @FunctionalInterface
     public interface Overlay {
         void paint( Graphics2D g, int width, int height ) ;
@@ -35,6 +62,7 @@ public class PictureView extends JComponent {
     private String        message ;
     private File          file ;
     private Overlay       overlay ;
+    private Zone          zone = Zone.ALL ;
     private boolean       chosen, hovered ;
     private Runnable      onClick ;
 
@@ -86,6 +114,17 @@ public class PictureView extends JComponent {
         repaint() ;
     }
 
+    /** Shows only this part of the picture, as if there were no more to it. */
+    public void setZone( Zone z ) {
+        zone = z ;
+        revalidate() ;
+        repaint() ;
+    }
+
+    public Zone getZone() {
+        return zone ;
+    }
+
     /** Outlines the picture. */
     public void setChosen( boolean b ) {
         chosen = b ;
@@ -106,9 +145,10 @@ public class PictureView extends JComponent {
         addMouseListener( m ) ;
     }
 
-    /** Width over height of the picture; a guess until it is read. */
+    /** Width over height of what is shown of the picture; a guess until it is read. */
     public double aspect() {
-        return image == null ? 1.7 : image.getWidth() / (double) image.getHeight() ;
+        double whole = image == null ? 1.7 : image.getWidth() / (double) image.getHeight() ;
+        return whole * zone.width() / zone.height() ;
     }
 
     /** Where the picture is drawn. Clickable pictures leave room for the outline. */
@@ -141,12 +181,12 @@ public class PictureView extends JComponent {
             }
             Rectangle r = picture() ;
             g.setRenderingHint( RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC ) ;
-            g.drawImage( image, r.x, r.y, r.width, r.height, null ) ;
-            if( overlay != null ) {
-                Graphics2D o = (Graphics2D) g.create( r.x, r.y, r.width, r.height ) ;
-                overlay.paint( o, r.width, r.height ) ;
-                o.dispose() ;
-            }
+            Graphics2D o = (Graphics2D) g.create( r.x, r.y, r.width, r.height ) ;       // clips to the zone
+            int w = (int) Math.round( r.width / zone.width() ), h = (int) Math.round( r.height / zone.height() ) ;
+            o.translate( -(int) Math.round( zone.x() * w ), -(int) Math.round( zone.y() * h ) ) ;
+            o.drawImage( image, 0, 0, w, h, null ) ;
+            if( overlay != null ) overlay.paint( o, w, h ) ;
+            o.dispose() ;
             if( chosen || hovered && onClick != null ) {
                 g.setColor( UiKeys.color( chosen ? UiKeys.CHOSEN : UiKeys.HOVER ) ) ;
                 g.setStroke( new BasicStroke( OUTLINE ) ) ;
