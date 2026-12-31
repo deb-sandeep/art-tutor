@@ -61,4 +61,52 @@ public class MediaTest {
         Video.grab( v, 5, png, () -> false ) ;
         assertEquals( 640, Pictures.read( png ).getWidth() ) ;
     }
+
+    @Test
+    public void readsPreviewSheets() throws Exception {
+        String f = "{\"format_id\":\"sb%d\",\"width\":%d,\"fps\":0.1,\"rows\":2,\"columns\":3,\"fragments\":[{\"url\":\"https://a/%d\"},{\"url\":\"https://b\"}]}" ;
+        var l = VideoSite.sheets( "{\"formats\":[" + String.format( f, 1, 80, 1 ) + "," + String.format( f, 0, 320, 0 ) + ",{\"format_id\":\"22\",\"width\":1920}]}" ) ;
+        assertEquals( 2, l.size() ) ;
+        assertEquals( "the largest", "https://a/0", l.get( 0 ).url() ) ;
+        assertEquals( 60, l.get( 1 ).start(), 1e-6 ) ;
+        assertTrue( VideoSite.sheets( "{}" ).isEmpty() ) ;
+        var img = new java.awt.image.BufferedImage( 480, 180, java.awt.image.BufferedImage.TYPE_INT_RGB ) ;
+        img.setRGB( 170, 95, 0xFF0000 ) ;
+        var shots = VideoSite.cut( img, l.get( 0 ), 100 ) ;
+        assertEquals( 6, shots.size() ) ;
+        assertEquals( 40, shots.get( 4 ).time(), 1e-6 ) ;
+        assertEquals( 0xFF0000, shots.get( 4 ).image().getRGB( 10, 5 ) & 0xFFFFFF ) ;
+        assertEquals( "ends with the video", 4, VideoSite.cut( img, l.get( 1 ), 95 ).size() ) ;
+        var oneRow = VideoSite.cut( img.getSubimage( 0, 0, 480, 90 ), l.get( 1 ), 85 ) ;
+        assertEquals( 3, oneRow.size() ) ;
+        assertEquals( 90, oneRow.get( 0 ).image().getHeight() ) ;
+    }
+
+    @Test
+    public void namesFromDownloadedFiles() {
+        assertEquals( "https://www.youtube.com/watch?v=-_ID_pkWqAg", VideoSite.linkFromName( "Ocean Waves [-_ID_pkWqAg].mp4" ) ) ;
+        assertNull( VideoSite.linkFromName( "Ocean Waves [part two].mp4" ) ) ;
+        assertEquals( "Ocean Waves", VideoSite.titleFromName( "Ocean Waves [-_ID_pkWqAg].mp4" ) ) ;
+        assertEquals( "Barn v1.2", VideoSite.titleFromName( "Barn_v1.2.webm" ) ) ;
+    }
+
+    @Test
+    public void bringsAVideoIn() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory( "bring" ) ;
+        java.io.File from = dir.resolve( "a.mp4" ).toFile(), to = dir.resolve( "source/b.mp4" ).toFile(), moved = dir.resolve( "source/c.mp4" ).toFile() ;
+        byte[] data = new byte[3_000_000] ;
+        new java.util.Random( 1 ).nextBytes( data ) ;
+        java.nio.file.Files.write( from.toPath(), data ) ;
+        assertThrows( java.util.concurrent.CancellationException.class, () -> Video.bring( from, to, false, p -> {}, () -> true ) ) ;
+        assertEquals( "nothing half done is left", 0, to.getParentFile().list().length ) ;
+        Video.bring( from, to, false, p -> {}, () -> false ) ;
+        assertTrue( from.isFile() ) ;
+        assertArrayEquals( data, java.nio.file.Files.readAllBytes( to.toPath() ) ) ;
+        assertThrows( java.io.IOException.class, () -> Video.bring( from, to, true, p -> {}, () -> false ) ) ;
+        assertTrue( "kept when it can't be moved", from.isFile() ) ;
+        Video.bring( from, moved, true, p -> {}, () -> false ) ;
+        assertFalse( from.exists() ) ;
+        assertArrayEquals( data, java.nio.file.Files.readAllBytes( moved.toPath() ) ) ;
+        for( java.io.File f : new java.io.File[]{ to, moved, to.getParentFile(), dir.toFile() } ) assertTrue( f.delete() ) ;
+    }
 }

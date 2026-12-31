@@ -197,7 +197,7 @@ public class NewTutorialWizard extends JDialog implements WizardStep.Wizard {
         next.setEnabled( !busy && blocked == null ) ;
         back.setEnabled( !busy && current > ( draft == null ? 0 : 1 ) ) ;
         discard.setVisible( draft != null ) ;
-        progress.setVisible( busy ) ;
+        progress.setVisible( busy && !steps.get( current ).showsProgress() ) ;
         if( busy ) return ;
         String text = problem != null ? problem : blocked ;
         note.setForeground( problem != null ? UiKeys.color( UiKeys.WARNING ) : null ) ;
@@ -240,7 +240,7 @@ public class NewTutorialWizard extends JDialog implements WizardStep.Wizard {
         progress.setIndeterminate( share < 0 ) ;
         if( share >= 0 ) progress.setValue( (int) ( share * 1000 ) ) ;
         note.setForeground( null ) ;
-        note.setText( what ) ;
+        note.setText( steps.get( current ).showsProgress() ? "" : what ) ;
         refresh() ;
     }
 

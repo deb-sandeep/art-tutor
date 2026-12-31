@@ -1,11 +1,18 @@
 package com.sandy.arttutor.media;
 
 import java.io.File ;
+import java.io.FileInputStream ;
+import java.io.FileOutputStream ;
 import java.io.IOException ;
+import java.io.InputStream ;
+import java.io.OutputStream ;
 import java.nio.file.Files ;
 import java.nio.file.StandardCopyOption ;
+import java.util.HashMap ;
 import java.util.List ;
 import java.util.Locale ;
+import java.util.Map ;
+import java.util.concurrent.CancellationException ;
 import java.util.function.BooleanSupplier ;
 import java.util.function.DoubleConsumer ;
 
@@ -15,6 +22,59 @@ public final class Video {
     public static final int THUMB_WIDTH = 480 ;
 
     private Video() {}
+
+    /** What a video file holds. @param duration in seconds */
+    public record Info( double duration, int width, int height ) {}
+
+    /** Looks into a file. @throws IOException if it isn't a video that can be read */
+    public static Info look( File video ) throws IOException {
+        Map<String, String> m = new HashMap<>() ;
+        Tools.run( List.of( "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
+                            "-of", "default=noprint_wrappers=1", video.getPath() ), l -> {
+            int i = l.indexOf( '=' ) ;
+            if( i > 0 ) m.put( l.substring( 0, i ), l.substring( i + 1 ).trim() ) ;
+        }, () -> false ) ;
+        try {
+            return new Info( Double.parseDouble( m.get( "duration" ) ), Integer.parseInt( m.get( "width" ) ), Integer.parseInt( m.get( "height" ) ) ) ;
+        }
+        catch( NumberFormatException | NullPointerException e ) {
+            throw new IOException( video.getName() + " is not a video that can be read" ) ;
+        }
+    }
+
+    /**
+     * Brings a video file into a tutorial's folder. The target appears only
+     * once it is complete, and a moved file is deleted only after that.
+     *
+     * @param progress takes 0–1
+     */
+    public static void bring( File from, File to, boolean move, DoubleConsumer progress, BooleanSupplier cancelled ) throws IOException {
+        if( to.exists() ) throw new IOException( "There is already a file " + to ) ;
+        Files.createDirectories( to.getAbsoluteFile().getParentFile().toPath() ) ;
+        if( move && Files.getFileStore( from.toPath() ).equals( Files.getFileStore( to.getAbsoluteFile().getParentFile().toPath() ) ) ) {
+            Files.move( from.toPath(), to.toPath() ) ;
+            return ;
+        }
+        File part = new File( to.getPath() + ".part" ) ;
+        try {
+            long size = from.length(), done = 0 ;
+            try( InputStream in = new FileInputStream( from ) ; OutputStream out = new FileOutputStream( part ) ) {
+                byte[] b = new byte[1 << 20] ;
+                for( int n ; ( n = in.read( b ) ) > 0 ; ) {
+                    if( cancelled.getAsBoolean() ) throw new CancellationException() ;
+                    out.write( b, 0, n ) ;
+                    done += n ;
+                    progress.accept( Math.min( 1, done / (double) Math.max( 1, size ) ) ) ;
+                }
+            }
+            if( part.length() != from.length() ) throw new IOException( from.getName() + " changed while it was being copied" ) ;
+            Files.move( part.toPath(), to.toPath() ) ;
+        }
+        finally {
+            Files.deleteIfExists( part.toPath() ) ;
+        }
+        if( move ) Files.delete( from.toPath() ) ;
+    }
 
     /** Its length in seconds. */
     public static double duration( File video ) throws IOException {

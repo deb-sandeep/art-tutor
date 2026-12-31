@@ -42,6 +42,11 @@ interface WizardStep {
         return "Next" ;
     }
 
+    /** True if the page shows how far its work has got, so that the bar at the bottom needn't. */
+    default boolean showsProgress() {
+        return false ;
+    }
+
     /** Stops any background work. */
     default void cancel() {}
 }

@@ -13,7 +13,9 @@ import java.util.List ;
 import java.util.Set ;
 import java.util.concurrent.ConcurrentHashMap ;
 import java.util.concurrent.CancellationException ;
+import java.util.concurrent.ExecutionException ;
 import java.util.concurrent.TimeUnit ;
+import java.util.concurrent.TimeoutException ;
 import java.util.function.BooleanSupplier ;
 import java.util.function.Consumer ;
 
@@ -31,9 +33,30 @@ public final class Tools {
 
     private Tools() {}
 
+    /** Ends a program and those it started: politely, then by force if it hasn't gone within a second. */
     private static void stop( Process p ) {
-        p.descendants().forEach( ProcessHandle::destroy ) ;
-        p.destroy() ;
+        List<ProcessHandle> all = new ArrayList<>() ;
+        try {
+            p.descendants().forEach( all::add ) ;
+        }
+        catch( RuntimeException ignored ) {
+            // the system wouldn't list them; the program itself must still be stopped
+        }
+        all.add( p.toHandle() ) ;
+        all.forEach( ProcessHandle::destroy ) ;
+        long end = System.nanoTime() + 1_000_000_000L ;
+        for( ProcessHandle h : all ) {
+            try {
+                h.onExit().get( Math.max( 1, end - System.nanoTime() ), TimeUnit.NANOSECONDS ) ;
+            }
+            catch( InterruptedException e ) {
+                h.destroyForcibly() ;
+                Thread.currentThread().interrupt() ;
+            }
+            catch( ExecutionException | TimeoutException e ) {
+                h.destroyForcibly() ;
+            }
+        }
     }
 
     /**

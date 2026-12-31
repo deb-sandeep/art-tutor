@@ -52,8 +52,10 @@ picture-in-picture, and the stage each tutorial was left at.
 
 ## Making a tutorial (⌘N)
 
-1. **Video**: paste the link, look it up, check the title and folder name.
+1. **Video**: paste the link and look it up, or choose a video file you already
+   have, to copy or move into the tutorial. Check the title and folder name.
 2. **Download**: best quality, then a scan with one small frame every 5 seconds.
+   Frames of the video are shown while you wait.
 3. **Frames**: click the ones to keep; mark the original (O) and the final
    painting (F). If the video shows no original, tick "There is no original". A frame with a hand in it can be moved by 0.2 s or 1 s.
 4. **Crop**: drag the corners to the painting in one stage; the app follows

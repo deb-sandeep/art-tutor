@@ -1,5 +1,6 @@
 package com.sandy.arttutor.ui.wizard;
 
+import com.formdev.flatlaf.FlatClientProperties ;
 import com.sandy.arttutor.core.TimeCode ;
 import com.sandy.arttutor.core.Tutorial.Source ;
 import com.sandy.arttutor.create.Draft ;
@@ -16,18 +17,24 @@ import javax.swing.JButton ;
 import javax.swing.JComponent ;
 import javax.swing.JLabel ;
 import javax.swing.JPanel ;
+import javax.swing.JProgressBar ;
 import javax.swing.JSpinner ;
 import javax.swing.SpinnerNumberModel ;
 import javax.swing.SwingUtilities ;
+import java.awt.BorderLayout ;
 import java.awt.Dimension ;
 import java.io.File ;
+import java.io.IOException ;
 import java.nio.file.Files ;
 
 /** Step 2: downloads the video, then takes a small picture every few seconds to choose from. */
 class DownloadStep implements WizardStep {
 
     private final Wizard   wizard ;
-    private final JPanel   page  = new JPanel() ;
+    private final JPanel   page  = new JPanel( new BorderLayout( 0, 12 ) ) ;
+    private final VideoPreview preview = new VideoPreview() ;
+    private final JLabel   status = new JLabel( " " ) ;
+    private final JProgressBar bar = new JProgressBar( 0, 1000 ) ;
     private final JLabel   video = new JLabel(), scan = new JLabel() ;
     private final JSpinner every = new JSpinner( new SpinnerNumberModel( (int) Draft.DEFAULT_INTERVAL, 1, 60, 1 ) ) ;
     private final JButton  again = new JButton( "Scan again" ), retry = new JButton( "Try again" ) ;
@@ -35,8 +42,14 @@ class DownloadStep implements WizardStep {
 
     DownloadStep( Wizard wizard ) {
         this.wizard = wizard ;
-        page.setLayout( new BoxLayout( page, BoxLayout.Y_AXIS ) ) ;
-        page.setBorder( BorderFactory.createEmptyBorder( 24, 46, 24, 46 ) ) ;
+        page.setBorder( BorderFactory.createEmptyBorder( 0, 18, 8, 18 ) ) ;
+        status.putClientProperty( FlatClientProperties.STYLE_CLASS, "h3" ) ;
+        bar.setPreferredSize( new Dimension( 400, 16 ) ) ;
+        bar.setMaximumSize( new Dimension( Integer.MAX_VALUE, 16 ) ) ;
+        JPanel south = new JPanel() ;
+        south.setLayout( new BoxLayout( south, BoxLayout.Y_AXIS ) ) ;
+        page.add( preview, BorderLayout.CENTER ) ;
+        page.add( south, BorderLayout.SOUTH ) ;
         JPanel row = new JPanel() ;
         row.setLayout( new BoxLayout( row, BoxLayout.X_AXIS ) ) ;
         every.setMaximumSize( new Dimension( 64, every.getPreferredSize().height ) ) ;
@@ -45,11 +58,16 @@ class DownloadStep implements WizardStep {
         row.add( new JLabel( " seconds" ) ) ;
         row.add( Box.createHorizontalStrut( 12 ) ) ;
         row.add( again ) ;
-        row.setMaximumSize( new Dimension( 600, row.getPreferredSize().height ) ) ;
-        for( JComponent c : new JComponent[]{ video, scan, row, retry } ) {
+        row.add( Box.createHorizontalStrut( 28 ) ) ;
+        row.add( video ) ;
+        row.add( Box.createHorizontalStrut( 28 ) ) ;
+        row.add( scan ) ;
+        row.add( Box.createHorizontalGlue() ) ;
+        row.add( retry ) ;
+        for( JComponent c : new JComponent[]{ status, bar, row } ) {
             c.setAlignmentX( 0 ) ;
-            page.add( c ) ;
-            page.add( Box.createVerticalStrut( 14 ) ) ;
+            south.add( c ) ;
+            south.add( Box.createVerticalStrut( 10 ) ) ;
         }
         again.addActionListener( e -> work( true ) ) ;
         retry.addActionListener( e -> work( false ) ) ;
@@ -57,15 +75,29 @@ class DownloadStep implements WizardStep {
     }
 
     @Override public String     name()      { return "Download" ; }
-    @Override public String     help()      { return "The video is downloaded at its best quality, then scanned for frames to choose from. This can take a few minutes." ; }
+    
+    @Override
+    public String help() {
+        boolean own = wizard.draft() != null && wizard.draft().importFile() != null ;
+        return own ? "Your video is brought into the tutorial's folder, then scanned for frames to choose from."
+                   : "The video is downloaded at its best quality, then scanned for frames to choose from. This can take a few minutes." ;
+    }
+
     @Override public JComponent component() { return page ; }
-    @Override public void       cancel()    { task.cancel() ; }
+    @Override public boolean    showsProgress() { return true ; }
+
+    @Override
+    public void cancel() {
+        task.cancel() ;
+        preview.stop() ;
+    }
 
     @Override
     public void enter() {
         every.setValue( (int) Math.round( wizard.draft().interval() ) ) ;
         showState() ;
         if( !hasVideo() || !hasScan() ) work( false ) ;
+        else preview.playScan( wizard.draft().thumbDir(), wizard.draft().interval(), false ) ;
     }
 
     @Override
@@ -92,10 +124,16 @@ class DownloadStep implements WizardStep {
         if( d == null ) return ;
         boolean busy = task.isRunning() ;
         video.setText( hasVideo() ? "Video:  " + d.videoFile().getName() + "  (" + d.videoFile().length() / 1_000_000 + " MB, " + TimeCode.label( Math.floor( d.source().duration() ) ) + ")"
-                                  : "Video:  not downloaded yet" ) ;
+                                  : "Video:  not here yet" ) ;
         scan.setText( hasScan() ? "Scan:  " + scanned() + " frames to choose from" : "Scan:  not done yet" ) ;
         every.setEnabled( !busy ) ;
         again.setEnabled( !busy && hasVideo() && (Integer) every.getValue() != d.interval() ) ;
+        if( !busy ) {
+            boolean ready = hasVideo() && hasScan() ;
+            status.setText( ready ? "Ready: " + scanned() + " frames to choose from. Press Next to pick them." : "Not finished yet" ) ;
+            bar.setIndeterminate( false ) ;
+            bar.setValue( ready ? 1000 : 0 ) ;
+        }
         retry.setVisible( !busy && !( hasVideo() && hasScan() ) ) ;
     }
 
@@ -103,15 +141,27 @@ class DownloadStep implements WizardStep {
     private void work( boolean rescan ) {
         Draft d = wizard.draft() ;
         int seconds = (Integer) every.getValue() ;
-        boolean download = !hasVideo() ;
+        File own = hasVideo() ? null : d.importFile() ;
+        boolean move = d.isImportMove(), download = !hasVideo() && own == null ;
         String name = Workspace.slug( d.title() ).isEmpty() ? "video" : Workspace.slug( d.title() ) ;
         File dir = new File( d.folder(), "source" ), target = d.thumbDir(), fresh = new File( d.workDir(), "scan-new" ) ;
         Source source = d.source() ;
-        wizard.busy( download ? "Downloading the video…" : "Scanning the video…", download ? -1 : 0 ) ;
+        showProgress( download ? "Starting the download…" : own != null ? "Bringing in the video…" : "Scanning the video…", download ? -1 : 0 ) ;
+        if( download ) preview.playSite( source.url() ) ;
+        else           preview.playScan( fresh, seconds, true ) ;
         task.start( "work", cancelled -> {
             Source s = source ;
-            File file = download ? null : new File( d.folder(), s.video() ) ;
+            File file = download || own != null ? null : new File( d.folder(), s.video() ) ;
+            if( own != null ) {
+                file = new File( dir, name + own.getName().substring( Math.max( 0, own.getName().lastIndexOf( '.' ) ) ).toLowerCase() ) ;
+                // Already here if the wizard was closed just after the file came in
+                if( !file.isFile() ) {
+                    if( !own.isFile() ) throw new IOException( own + " is no longer there" ) ;
+                    Video.bring( own, file, move, p -> report( cancelled, ( move ? "Moving the video… " : "Copying the video… " ) + Math.round( p * 100 ) + "%", p ), cancelled ) ;
+                }
+            }
             if( download ) {
+                if( s.url() == null ) throw new IOException( "The video file is missing from " + dir ) ;
                 Files.createDirectories( dir.toPath() ) ;
                 double[] last = { 0 } ;
                 boolean[] sound = { false } ;
@@ -120,15 +170,19 @@ class DownloadStep implements WizardStep {
                     last[0] = p ;
                     report( cancelled, ( sound[0] ? "Downloading the sound… " : "Downloading the video… " ) + Math.round( p * 100 ) + "%", p ) ;
                 }, cancelled ) ;
+            }
+            if( download || own != null ) {
                 s = new Source( s.url(), s.channel(), "source/" + file.getName(), Video.duration( file ) ) ;
                 Source got = s ;
                 SwingUtilities.invokeLater( () -> {                 // kept even if the scan is stopped
                     d.setSource( got ) ;
+                    d.setImport( null, false ) ;
                     showState() ;
                 } ) ;
             }
             if( rescan || !new File( target, "00000.jpg" ).isFile() ) {
                 TutorialBuilder.delete( fresh.toPath() ) ;
+                if( download ) SwingUtilities.invokeLater( () -> { if( !cancelled.getAsBoolean() ) preview.playScan( fresh, seconds, true ) ; } ) ;
                 Video.scan( file, seconds, s.duration(), fresh,
                             p -> report( cancelled, "Scanning the video… " + Math.round( p * 100 ) + "%", p ), cancelled ) ;
                 TutorialBuilder.delete( target.toPath() ) ;
@@ -137,18 +191,28 @@ class DownloadStep implements WizardStep {
             return s ;
         }, s -> {
             d.setSource( s ) ;
+            d.setImport( null, false ) ;
             if( d.interval() != seconds ) d.rescanned( seconds ) ;
             NewTutorialWizard.PREFS.putInt( "interval", seconds ) ;     // for the next tutorial too
             wizard.idle( null ) ;
+            preview.playScan( d.thumbDir(), seconds, false ) ;
             showState() ;
         }, e -> {
-            wizard.idle( ( hasVideo() ? "The scan failed. " : "The download failed. " ) + e.getMessage() ) ;
+            preview.stop() ;
+            wizard.idle( ( hasVideo() ? "The scan failed. " : own != null ? "The video could not be brought in. " : "The download failed. " ) + e.getMessage() ) ;
             showState() ;
         } ) ;
         showState() ;
     }
 
     private void report( java.util.function.BooleanSupplier cancelled, String text, double share ) {
-        SwingUtilities.invokeLater( () -> { if( !cancelled.getAsBoolean() && task.isRunning() ) wizard.busy( text, share ) ; } ) ;
+        SwingUtilities.invokeLater( () -> { if( !cancelled.getAsBoolean() && task.isRunning() ) showProgress( text, share ) ; } ) ;
+    }
+
+    private void showProgress( String text, double share ) {
+        wizard.busy( text, share ) ;
+        status.setText( text ) ;
+        bar.setIndeterminate( share < 0 ) ;
+        if( share >= 0 ) bar.setValue( (int) ( share * 1000 ) ) ;
     }
 }

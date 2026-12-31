@@ -66,6 +66,8 @@ public final class Draft {
     private double       trim     = DEFAULT_TRIM ;
     private int          step ;
     private boolean      keepFullFrames ;
+    private File         importFile ;           // a video on this computer still to be brought in; null for none
+    private boolean      importMove ;
     private boolean      noReference ;          // the user has said that the video shows no original
     private final TreeMap<Integer, Frame> frames = new TreeMap<>() ;
 
@@ -96,6 +98,21 @@ public final class Draft {
     public void setNoReference( boolean b ) {
         noReference = b ;
         if( b ) frames.values().forEach( f -> f.reference = false ) ;
+    }
+
+    /** The video file to use instead of downloading one, until it is in the tutorial's folder; or null. */
+    public File importFile() {
+        return importFile ;
+    }
+
+    public boolean isImportMove() {
+        return importMove ;
+    }
+
+    /** @param move true to move the file into the tutorial's folder, false to copy it */
+    public void setImport( File file, boolean move ) {
+        importFile = file ;
+        importMove = move ;
     }
 
     // ---------------- Files ----------------
