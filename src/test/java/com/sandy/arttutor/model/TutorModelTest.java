@@ -146,6 +146,15 @@ public class TutorModelTest {
     }
 
     @Test
+    public void bookmarkingSeveralAtOnce() {
+        m.toggleBookmark( 0 ) ;
+        m.bookmark( List.of( 1 ), false ) ;
+        assertEquals( List.of( 0, 1 ), m.getBookmarks() ) ;
+        m.bookmark( List.of( 2 ), true ) ;
+        assertEquals( List.of( 2 ), m.getBookmarks() ) ;
+    }
+
+    @Test
     public void bookmarksAreKeptWithTheTutorial() throws Exception {
         File dir = java.nio.file.Files.createTempDirectory( "marks" ).toFile() ;
         assertEquals( Set.of(), BookmarkFile.read( dir ) ) ;

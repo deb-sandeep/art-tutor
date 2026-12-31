@@ -130,6 +130,7 @@ public class DisplayPanel extends SectionPanel {
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARK ) ), Glyph.BOOKMARK ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_ONLY ) ), Glyph.BOOKMARKS_ONLY ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_HIDDEN ) ), Glyph.HIDE ) ) ;
+        marks.add( button( actions, Id.FIND_DUPLICATES, Glyph.DUPLICATES ) ) ;
         marks.add( button( actions, Id.DELETE_BOOKMARKED, Glyph.TRASH ) ) ;
         JPopupMenu sides = new JPopupMenu() ;
         for( Id id : new Id[]{ Id.FRAMES_RIGHT, Id.FRAMES_BOTTOM, Id.FRAMES_LEFT, Id.FRAMES_TOP } ) sides.add( new JRadioButtonMenuItem( actions.get( id ) ) ) ;

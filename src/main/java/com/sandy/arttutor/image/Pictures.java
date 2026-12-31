@@ -52,6 +52,12 @@ public final class Pictures {
         return i.getWidth() == width ? i : draw( i, width, Math.max( 1, Math.round( (float) i.getHeight() * width / i.getWidth() ) ) ) ;
     }
 
+    /** Scaled to exactly this size, as {@link #toWidth} does it. */
+    static BufferedImage toSize( BufferedImage i, int w, int h ) {
+        i = toWidth( rgb( i ), w ) ;
+        return i.getWidth() == w && i.getHeight() == h ? i : draw( i, w, h ) ;
+    }
+
     private static BufferedImage draw( BufferedImage i, int w, int h ) {
         BufferedImage r = new BufferedImage( w, h, BufferedImage.TYPE_INT_RGB ) ;
         Graphics2D g = r.createGraphics() ;

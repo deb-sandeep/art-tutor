@@ -35,7 +35,7 @@ public final class TutorActions {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, FREE_SPACE, EXIT,
         THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, TOOLBAR, FRAMES_RIGHT, FRAMES_BOTTOM, FRAMES_LEFT, FRAMES_TOP, GRID, PIP, PIN_DISPLAYED,
         ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
-        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, BOOKMARK, BOOKMARKS_ONLY, BOOKMARKS_HIDDEN, DELETE_BOOKMARKED, DELETE_STAGE, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO, VIDEO_DISPLAY, VIDEO_SMALL, VIDEO_WINDOW,
+        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, BOOKMARK, BOOKMARKS_ONLY, BOOKMARKS_HIDDEN, FIND_DUPLICATES, DELETE_BOOKMARKED, DELETE_STAGE, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO, VIDEO_DISPLAY, VIDEO_SMALL, VIDEO_WINDOW,
         ABOUT
     }
 
@@ -52,6 +52,7 @@ public final class TutorActions {
         void toggleToolbar() ;
         void placeFrames( FramesPlace p ) ;
         void deleteStages( List<Integer> stages ) ;
+        void findDuplicates() ;
         void toggleGrid() ;
         void zoom( int steps ) ;
         void resetView() ;
@@ -120,6 +121,7 @@ public final class TutorActions {
                 "List, step through and play only the bookmarked stages" ) ;
         define( Id.BOOKMARKS_HIDDEN, "Hide bookmarks", null, () -> list( Listing.WITHOUT_BOOKMARKS ),
                 "Leave the bookmarked stages out of the list, and of play" ) ;
+        define( Id.FIND_DUPLICATES, "Bookmark duplicates…", null, host::findDuplicates, "Find stages that look the same and bookmark all but one of each" ) ;
         define( Id.DELETE_BOOKMARKED, "Delete bookmarked stages…", null, () -> host.deleteStages( model.getBookmarks() ), "Asks first" ) ;
         define( Id.DELETE_STAGE, "Delete this stage…", null, () -> host.deleteStages( List.of( model.getStage() ) ), "Asks first (Delete)" ) ;
         define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( Shown.REFERENCE ), "O; again to go back to the stage" ) ;
@@ -169,6 +171,7 @@ public final class TutorActions {
         play.setEnabled( model.canPlay() ) ;
         get( Id.BOOKMARK ).setEnabled( open && model.getShown() == Shown.STAGE ) ;
         get( Id.BOOKMARK ).putValue( Action.SELECTED_KEY, model.isBookmarked( model.getStage() ) ) ;
+        get( Id.FIND_DUPLICATES ).setEnabled( model.getStages().size() > 1 ) ;
         boolean marked = !model.getBookmarks().isEmpty() ;
         for( Id id : new Id[]{ Id.BOOKMARKS_ONLY, Id.BOOKMARKS_HIDDEN, Id.DELETE_BOOKMARKED } ) get( id ).setEnabled( marked ) ;
         get( Id.BOOKMARKS_ONLY )  .putValue( Action.SELECTED_KEY, model.getListing() == Listing.ONLY_BOOKMARKS ) ;

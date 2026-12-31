@@ -315,6 +315,13 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         if( a == 0 ) removeStages( stages, FreeSpace::trash ) ;
     }
 
+    @Override
+    public void findDuplicates() {
+        if( model.getOpen() == null ) return ;
+        model.pause() ;
+        new Duplicates( this, model ).setVisible( true ) ;
+    }
+
     void removeStages( List<Integer> stages, Predicate<File> trash ) {
         Set<String> images = stages.stream().map( i -> model.getStages().get( i ).image() ).collect( Collectors.toSet() ) ;
         try {

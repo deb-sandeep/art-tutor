@@ -63,7 +63,7 @@ public final class HandFinder {
             IntStream.range( 0, n ).parallel().forEach( i -> {
                 check( cancelled ) ;
                 try {
-                    f.looks[i] = f.lab( Pictures.read( samples.get( i ).picture() ), samples.get( i ).quad() ) ;
+                    f.looks[i] = Lab.of( PaperCrop.cut( Pictures.read( samples.get( i ).picture() ), samples.get( i ).quad(), W, h ) ) ;
                 }
                 catch( IOException e ) {
                     throw new UncheckedIOException( e ) ;
@@ -117,7 +117,7 @@ public final class HandFinder {
     /** The same for any other picture from the video. */
     public boolean isClear( BufferedImage picture, Quad quad, double time ) {
         List<byte[]> near = clearAround( time, -1 ) ;
-        return !near.isEmpty() && share( lab( picture, quad ), near ) < CLEAR ;
+        return !near.isEmpty() && share( Lab.of( PaperCrop.cut( picture, quad, W, h ) ), near ) < CLEAR ;
     }
 
     /** How much of the painting looks different between two samples, 0–1. */
@@ -277,50 +277,5 @@ public final class HandFinder {
             best = Math.max( best, end ) ;
         }
         return best ;
-    }
-
-    // ---------------- Colours ----------------
-
-    private byte[] lab( BufferedImage picture, Quad q ) {
-        int[] px = Pictures.pixels( PaperCrop.cut( picture, q, W, h ) ) ;
-        float[] v = new float[px.length * 3] ;
-        for( int i = 0; i < px.length; i++ ) {
-            double r = LINEAR[px[i] >> 16 & 255], g = LINEAR[px[i] >> 8 & 255], b = LINEAR[px[i] & 255] ;
-            double x = root( ( 0.4125 * r + 0.3576 * g + 0.1804 * b ) / 0.9505 ), y = root( 0.2127 * r + 0.7152 * g + 0.0722 * b ),
-                   z = root( ( 0.0193 * r + 0.1192 * g + 0.9503 * b ) / 1.089 ) ;
-            v[i * 3]     = (float) ( ( 116 * y - 16 ) * 2.55 ) ;
-            v[i * 3 + 1] = (float) ( 500 * ( x - y ) + 128 ) ;
-            v[i * 3 + 2] = (float) ( 200 * ( y - z ) + 128 ) ;
-        }
-        v = blur( blur( v, 1, W ), W, h ) ;
-        byte[] out = new byte[v.length] ;
-        for( int i = 0; i < v.length; i++ ) out[i] = (byte) Math.max( 0, Math.min( 255, Math.round( v[i] ) ) ) ;
-        return out ;
-    }
-
-    private static final double[] LINEAR = IntStream.range( 0, 256 ).mapToDouble( i -> {
-        double c = i / 255.0 ;
-        return c <= 0.04045 ? c / 12.92 : Math.pow( ( c + 0.055 ) / 1.055, 2.4 ) ;
-    } ).toArray() ;
-
-    private static double root( double t ) {
-        return t > 0.008856 ? Math.cbrt( t ) : 7.787 * t + 16 / 116.0 ;
-    }
-
-    /** Softens along rows (step 1) or columns (step W), so that grain and pencil lines a hair out of place don't count. */
-    private static float[] blur( float[] v, int step, int length ) {
-        float[] out = new float[v.length] ;
-        for( int p = 0; p < v.length / 3; p++ ) {
-            int at = step == 1 ? p % W : p / W ;
-            for( int c = 0; c < 3; c++ ) {
-                float s = 0 ;
-                for( int k = -2; k <= 2; k++ ) {
-                    int o = Math.max( 0, Math.min( length - 1, at + k ) ) - at ;
-                    s += v[( p + o * step ) * 3 + c] * ( k == 0 ? 6 : Math.abs( k ) == 1 ? 4 : 1 ) ;
-                }
-                out[p * 3 + c] = s / 16 ;
-            }
-        }
-        return out ;
     }
 }

@@ -49,9 +49,10 @@ class TutorMenuBar extends JMenuBar {
         play.insert( new JCheckBoxMenuItem( actions.get( Id.BOOKMARK ) ), BOOKMARKS_AT ) ;
         play.insert( new JCheckBoxMenuItem( actions.get( Id.BOOKMARKS_ONLY ) ), BOOKMARKS_AT + 1 ) ;
         play.insert( new JCheckBoxMenuItem( actions.get( Id.BOOKMARKS_HIDDEN ) ), BOOKMARKS_AT + 2 ) ;
-        play.insert( actions.get( Id.DELETE_BOOKMARKED ), BOOKMARKS_AT + 3 ) ;
-        play.insert( actions.get( Id.DELETE_STAGE ), BOOKMARKS_AT + 4 ) ;
-        play.insertSeparator( BOOKMARKS_AT + 5 ) ;
+        play.insert( actions.get( Id.FIND_DUPLICATES ), BOOKMARKS_AT + 3 ) ;
+        play.insert( actions.get( Id.DELETE_BOOKMARKED ), BOOKMARKS_AT + 4 ) ;
+        play.insert( actions.get( Id.DELETE_STAGE ), BOOKMARKS_AT + 5 ) ;
+        play.insertSeparator( BOOKMARKS_AT + 6 ) ;
         for( Id id : new Id[]{ Id.VIDEO_DISPLAY, Id.VIDEO_SMALL, Id.VIDEO_WINDOW } ) play.add( new JRadioButtonMenuItem( actions.get( id ) ) ) ;
         add( file ) ;
         add( view ) ;

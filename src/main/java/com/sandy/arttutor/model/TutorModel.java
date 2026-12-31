@@ -268,6 +268,14 @@ public final class TutorModel {
         fire( new TutorEvent.BookmarksChanged( true ) ) ;
     }
 
+    /** Bookmarks all of these. @param onlyThese true to remove every other bookmark */
+    public void bookmark( List<Integer> stages, boolean onlyThese ) {
+        if( onlyThese ) bookmarks.clear() ;
+        for( int i : stages ) bookmarks.add( getStages().get( i ).image() ) ;
+        if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
+        fire( new TutorEvent.BookmarksChanged( true ) ) ;
+    }
+
     /** Which stages are listed now: all of them if there would be none otherwise. */
     public Listing getListing() {
         int marked = getBookmarks().size() ;

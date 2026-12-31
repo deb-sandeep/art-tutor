@@ -47,6 +47,8 @@ and run its `arttutor` script. `mvn test` runs the tests.
   a bookmark, and to zoom, reset and close; once zoomed in, drag the picture to
   move about in it, and the bar at the top to move the window. The grid is the
   same as the display's.
+- **Duplicates**: "Bookmark duplicates…" (Play menu, or the button under the frames) groups neighbouring
+  stages that look the same and bookmarks all but one of each, to hide or delete. A slider sets how alike they must be.
 - **Bookmarks**: B marks the picture on display, or unmarks it; so does a
   right-click on a thumbnail. Marked pictures have an orange ribbon. The buttons
   under the thumbnails list only the bookmarks, hide them, or delete them all;
