@@ -1,5 +1,7 @@
 package com.sandy.arttutor.ui;
 
+import com.sandy.arttutor.model.Pin ;
+import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.ui.common.Icons ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
@@ -27,7 +29,8 @@ public final class TutorActions {
 
     public enum Id {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, EXIT,
-        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID,
+        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID, PIP, PIN_DISPLAYED,
+        ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN,
         PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL,
         ABOUT
     }
@@ -42,6 +45,9 @@ public final class TutorActions {
         void toggleMaximized() ;
         void showAllPanes() ;
         void toggleGrid() ;
+        void zoom( int steps ) ;
+        void resetView() ;
+        void togglePan() ;
         void requestExit() ;
         void showAbout() ;
     }
@@ -69,9 +75,18 @@ public final class TutorActions {
         define( Id.LIBRARY,          "Tutorials",        key( KeyEvent.VK_1, MENU ), () -> host.togglePane( Panes.Pane.LIBRARY ), "Show or hide the list of tutorials" ) ;
         define( Id.PAINTINGS,        "Paintings",        key( KeyEvent.VK_2, MENU ), () -> host.togglePane( Panes.Pane.PAINTINGS ), "Show or hide the original and final painting" ) ;
         define( Id.DISPLAY,          "Display",          key( KeyEvent.VK_3, MENU ), () -> host.togglePane( Panes.Pane.DISPLAY ), "Show or hide the large picture and its controls" ) ;
-        define( Id.SHOW_ALL,         "Restore all panes", key( KeyEvent.VK_0, MENU ), host::showAllPanes, "Open every pane that is hidden, minimised or covered" ) ;
+        define( Id.SHOW_ALL,         "Restore all panes", key( KeyEvent.VK_0, MENU | SHIFT ), host::showAllPanes, "Open every pane that is hidden, minimised or covered" ) ;
         define( Id.MAXIMIZE_DISPLAY, "Maximise display", key( KeyEvent.VK_ENTER, MENU | SHIFT ), host::toggleMaximized, null ) ;
         define( Id.GRID,             "Grid",             null, host::toggleGrid, "Show or hide the grid (G)" ) ;
+
+        define( Id.ZOOM_IN,          "Zoom in",          key( KeyEvent.VK_EQUALS, MENU ), () -> host.zoom( 1 ),  "Also +, or scroll with ⌘ held" ) ;
+        define( Id.ZOOM_OUT,         "Zoom out",         key( KeyEvent.VK_MINUS, MENU ),  () -> host.zoom( -1 ), "Also −, or scroll with ⌘ held" ) ;
+        define( Id.RESET_VIEW,       "Reset view",       key( KeyEvent.VK_0, MENU ),      host::resetView,        "Show the whole picture again (0)" ) ;
+        define( Id.PAN,              "Pan",              null, host::togglePan, "When zoomed in, drag or scroll to move the picture. Turn off to hold it still." ) ;
+        define( Id.PIP,              "Picture in picture", null, () -> model.setPinShowing( !model.isPinShowing() ),
+                "Compare with another picture in a small window (P). Right-click any picture to choose it." ) ;
+        define( Id.PIN_DISPLAYED,    "Show this picture in picture-in-picture", null, () -> model.pin( new Pin( model.getShown(),
+                model.getShown() == Shown.STAGE ? model.getStage() : 0 ) ), "Keeps the picture on display in the small window" ) ;
 
         define( Id.PLAY,     "Play",             null, model::togglePlay, "Space" ) ;
         define( Id.FIRST,    "Rewind to start",  null, model::first,      "Home" ) ;
@@ -80,8 +95,8 @@ public final class TutorActions {
         define( Id.LAST,     "Go to end",        null, model::last,       "End" ) ;
         define( Id.SLOWER,   "Slower",           null, model::slower,     "Down arrow" ) ;
         define( Id.FASTER,   "Faster",           null, model::faster,     "Up arrow" ) ;
-        define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( com.sandy.arttutor.model.Shown.REFERENCE ), "O; again to go back to the stage" ) ;
-        define( Id.SHOW_FINAL,    "Show final painting", null, () -> model.show( com.sandy.arttutor.model.Shown.FINAL ),     "F; again to go back to the stage" ) ;
+        define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( Shown.REFERENCE ), "O; again to go back to the stage" ) ;
+        define( Id.SHOW_FINAL,    "Show final painting", null, () -> model.show( Shown.FINAL ),     "F; again to go back to the stage" ) ;
         define( Id.ABOUT, "About Art Tutor", null, host::showAbout, null ) ;
 
         icon( Id.NEW_TUTORIAL, Glyph.NEW_FILE ) ;      icon( Id.OPEN_WORKSPACE, Glyph.OPEN_FOLDER ) ;
@@ -122,8 +137,11 @@ public final class TutorActions {
         get( Id.SLOWER )  .setEnabled( model.canSlow() ) ;
         get( Id.FASTER )  .setEnabled( model.canSpeed() ) ;
         get( Id.REVEAL )  .setEnabled( open ) ;
-        get( Id.SHOW_ORIGINAL ).setEnabled( model.picture( com.sandy.arttutor.model.Shown.REFERENCE ).isPresent() ) ;
-        get( Id.SHOW_FINAL )   .setEnabled( model.picture( com.sandy.arttutor.model.Shown.FINAL ).isPresent() ) ;
+        get( Id.PIN_DISPLAYED ).setEnabled( open ) ;
+        get( Id.PIP ).setEnabled( open ) ;
+        get( Id.PIP ).putValue( Action.SELECTED_KEY, model.isPinShowing() ) ;
+        get( Id.SHOW_ORIGINAL ).setEnabled( model.picture( Shown.REFERENCE ).isPresent() ) ;
+        get( Id.SHOW_FINAL )   .setEnabled( model.picture( Shown.FINAL ).isPresent() ) ;
     }
 
     private void followTheme( Theme t ) {

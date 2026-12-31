@@ -84,4 +84,21 @@ public class TutorModelTest {
         for( int i = 0; i < 20; i++ ) m.slower() ;
         assertEquals( 5, m.getSecondsPerPicture(), 0 ) ;
     }
+
+    @Test
+    public void pinnedPicture() {
+        assertEquals( "the final painting to begin with", new File( "/t/f.png" ), m.pinnedFile().get() ) ;
+        assertFalse( m.isPinShowing() ) ;
+        m.pin( new Pin( Shown.STAGE, 1 ) ) ;
+        m.next() ;
+        m.next() ;
+        assertTrue( m.isPinShowing() ) ;
+        assertEquals( "stays while the stages change", new File( "/t/2.png" ), m.pinnedFile().get() ) ;
+        m.pin( new Pin( Shown.STAGE, 99 ) ) ;
+        assertEquals( new Pin( Shown.STAGE, 1 ), m.getPin() ) ;
+        m.open( entry( null ), 2, Pin.parse( "REFERENCE:0" ) ) ;
+        assertEquals( new File( "/t/o.png" ), m.pinnedFile().get() ) ;
+        m.open( entry( null ), 0, Pin.parse( "nonsense" ) ) ;
+        assertEquals( "no final painting: the last stage", new File( "/t/3.png" ), m.pinnedFile().get() ) ;
+    }
 }

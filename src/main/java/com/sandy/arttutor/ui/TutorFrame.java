@@ -3,6 +3,7 @@ package com.sandy.arttutor.ui;
 import com.sandy.arttutor.io.Workspace ;
 import com.sandy.arttutor.io.Workspace.Entry ;
 import com.sandy.arttutor.io.Workspace.State ;
+import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.ui.TutorActions.Id ;
@@ -55,7 +56,8 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
 
     private static final String PREF_WORKSPACE = "workspace", PREF_TUTORIAL = "tutorial",
             PREF_BOUNDS = "bounds", PREF_MAXIMIZED = "maximized",
-            PREF_SPEED = "secondsPerPicture", PREF_STAGES = "stages" ;
+            PREF_SPEED = "secondsPerPicture", PREF_STAGES = "stages",
+            PREF_PIP = "pictureInPicture", PREF_PINS = "pins" ;
 
     private final Preferences    prefs = Preferences.userNodeForPackage( TutorFrame.class ) ;
     private final TutorModel     model ;
@@ -78,6 +80,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         actions.follow( panes ) ;
         themes.addListener( t -> panes.themeChanged() ) ;
         model.setSecondsPerPicture( prefs.getDouble( PREF_SPEED, model.getSecondsPerPicture() ) ) ;
+        model.setPinShowing( prefs.getBoolean( PREF_PIP, false ) ) ;
         new Player( model ) ;
         PlayerKeys.install( this, actions ) ;
 
@@ -150,9 +153,10 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         else model.getTutorials().stream().filter( t -> t.state() == State.READY ).findFirst().ifPresent( this::open ) ;
     }
 
-    /** Opens a tutorial at the stage it was last left at. */
+    /** Opens a tutorial at the stage it was last left at, with the picture that was pinned. */
     private void open( Entry e ) {
-        model.open( e, prefs.node( PREF_STAGES ).getInt( stageKey( e.folder() ), 0 ) ) ;
+        String key = stageKey( e.folder() ) ;
+        model.open( e, prefs.node( PREF_STAGES ).getInt( key, 0 ), Pin.parse( prefs.node( PREF_PINS ).get( key, "" ) ) ) ;
     }
 
     /** Preference keys are limited in length, and paths aren't. */
@@ -247,6 +251,9 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
 
     @Override public void togglePane( Panes.Pane p ) { panes.toggle( p ) ; }
     @Override public void toggleMaximized()          { panes.toggleMaximized( Panes.Pane.DISPLAY ) ; }
+    @Override public void zoom( int steps )          { display.zoom( steps ) ; }
+    @Override public void resetView()                { display.resetView() ; }
+    @Override public void togglePan()                { display.togglePan() ; }
     @Override public void showAllPanes()             { panes.showAll() ; }
 
     private void panesChanged() {
@@ -272,6 +279,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     private void savePreferences() {
         saveSoon.stop() ;
         panes.save( prefs ) ;
+        prefs.putBoolean( PREF_PIP, model.isPinShowing() ) ;
         prefs.putDouble( PREF_SPEED, model.getSecondsPerPicture() ) ;
         boolean max = ( getExtendedState() & MAXIMIZED_BOTH ) == MAXIMIZED_BOTH ;
         prefs.putBoolean( PREF_MAXIMIZED, max ) ;
@@ -279,6 +287,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         if( model.getOpen() != null ) {
             prefs.put( PREF_TUTORIAL, model.getOpen().folder().getPath() ) ;
             prefs.node( PREF_STAGES ).putInt( stageKey( model.getOpen().folder() ), model.getStage() ) ;
+            prefs.node( PREF_PINS ).put( stageKey( model.getOpen().folder() ), model.getPin().toText() ) ;
         }
         Prefs.flush( prefs ) ;
     }

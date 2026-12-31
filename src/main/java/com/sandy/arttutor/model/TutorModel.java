@@ -30,6 +30,8 @@ public final class TutorModel {
     private Entry       open ;
     private Shown       shown = Shown.STAGE ;
     private int         stage ;
+    private Pin         pin = Pin.FINAL ;
+    private boolean     pinShowing ;
     private boolean     playing ;
     private int         speed = DEFAULT_SPEED ;
 
@@ -68,18 +70,25 @@ public final class TutorModel {
 
     /** @param e a READY entry, from the workspace or not; or null for none */
     public void open( Entry e ) {
-        open( e, 0 ) ;
+        open( e, 0, null ) ;
     }
 
-    /** Opens a tutorial at a stage (the nearest there is), to carry on where the user was. */
-    public void open( Entry e, int atStage ) {
+    /**
+     * Opens a tutorial as the user left it.
+     *
+     * @param atStage the nearest there is
+     * @param pinned  the picture for the picture-in-picture window; null for the final painting
+     */
+    public void open( Entry e, int atStage, Pin pinned ) {
         if( e != null && e.state() != State.READY ) throw new IllegalArgumentException( e.title() + " can't be opened" ) ;
         open    = e ;
         stage   = Math.max( 0, Math.min( lastStage(), atStage ) ) ;
         shown   = Shown.STAGE ;
+        pin     = has( pinned ) ? pinned : has( Pin.FINAL ) ? Pin.FINAL : new Pin( Shown.STAGE, lastStage() ) ;
         setPlaying( false ) ;
         fire( new TutorEvent.TutorialOpened( e ) ) ;
         firePicture() ;
+        firePin() ;
     }
 
     public Entry getOpen() {
@@ -149,6 +158,44 @@ public final class TutorModel {
 
     public boolean canGoBack()    { return open != null && ( shown != Shown.STAGE || stage > 0 ) ; }
     public boolean canGoForward() { return open != null && ( shown != Shown.STAGE || stage < lastStage() ) ; }
+
+    // ---------------- Picture in picture ----------------
+
+    public Pin getPin() {
+        return pin ;
+    }
+
+    public boolean isPinShowing() {
+        return pinShowing ;
+    }
+
+    /** Shows this picture in the picture-in-picture window. */
+    public void pin( Pin p ) {
+        if( !has( p ) ) return ;
+        pin        = p ;
+        pinShowing = true ;
+        firePin() ;
+    }
+
+    public void setPinShowing( boolean b ) {
+        if( b == pinShowing ) return ;
+        pinShowing = b ;
+        firePin() ;
+    }
+
+    /** The pinned picture's file; empty with no tutorial open. */
+    public Optional<File> pinnedFile() {
+        if( !has( pin ) ) return Optional.empty() ;
+        return Optional.of( open.file( pin.what() == Shown.STAGE ? getStages().get( pin.stage() ) : picture( pin.what() ).get() ) ) ;
+    }
+
+    private boolean has( Pin p ) {
+        return p != null && open != null && ( p.what() == Shown.STAGE ? p.stage() < getStages().size() : picture( p.what() ).isPresent() ) ;
+    }
+
+    private void firePin() {
+        fire( new TutorEvent.PinChanged( pin, pinShowing ) ) ;
+    }
 
     // ---------------- Playing ----------------
 

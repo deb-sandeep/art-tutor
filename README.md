@@ -27,7 +27,22 @@ and run its `arttutor` script. `mvn test` runs the tests.
 | ↑ ↓ | Faster / slower (5 s to 0.25 s per picture) |
 | O, F | Show the original / final painting; again to go back to the stage |
 | G | Grid on / off; its colour and number of squares are in the display's header |
+| P | Picture-in-picture on / off |
+| + − 0 | Zoom in / out / show the whole picture (or ⌘ and scroll) |
 | ⇧⌘↩ | Display over the whole window |
+| ⌘1 ⌘2 ⌘3 | Show or hide Tutorials, Paintings, Display; ⇧⌘0 restores all three |
+
+- **Panes**: each header has minimise (to a strip at the side), maximise /
+  restore, and hide. Drag the dividers to resize, including the one above the
+  thumbnails, which grow with their strip.
+- **Picture-in-picture**: right-click any picture to show it in a small window
+  over the display, and compare the stages with it. Drag the window to move it,
+  or its edges to resize it.
+- **Zoom**: drag or scroll to move about. The view stays on the same spot while
+  the stages change.
+
+Every setting is saved as it is changed: layout, theme, grid, speed, zoom,
+picture-in-picture, and the stage each tutorial was left at.
 
 ## Making a tutorial (⌘N)
 

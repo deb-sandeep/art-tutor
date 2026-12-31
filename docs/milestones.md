@@ -5,6 +5,11 @@
 - Wizard: link, download and scan, frames, crop with paper following, create
 - Light and dark themes; layout, grid, workspace and last tutorial remembered
 
+## 1.1 — comparing and arranging (done)
+- Minimise, hide, maximise and restore on every pane; resizable film strip
+- Picture-in-picture, zoom and pan
+- Every setting saved as it changes
+
 ## Ideas
 - A name and notes for each stage, and the colours used
 - The user's own attempt beside each stage

@@ -12,14 +12,18 @@ import java.awt.event.ActionEvent ;
 import java.awt.event.KeyEvent ;
 import java.util.Map ;
 
+import static java.util.Map.entry ;
+
 /** The player's plain keys, working anywhere in the main window except while typing in a field or using a menu. */
 final class PlayerKeys {
 
-    private static final Map<Integer, Id> KEYS = Map.of(
-            KeyEvent.VK_SPACE, Id.PLAY,     KeyEvent.VK_LEFT, Id.PREVIOUS, KeyEvent.VK_RIGHT, Id.NEXT,
-            KeyEvent.VK_HOME,  Id.FIRST,    KeyEvent.VK_END,  Id.LAST,     KeyEvent.VK_DOWN,  Id.SLOWER,
-            KeyEvent.VK_UP,    Id.FASTER,   KeyEvent.VK_G,    Id.GRID,     KeyEvent.VK_O,     Id.SHOW_ORIGINAL,
-            KeyEvent.VK_F,     Id.SHOW_FINAL ) ;
+    private static final Map<Integer, Id> KEYS = Map.ofEntries(
+            entry( KeyEvent.VK_SPACE, Id.PLAY ),  entry( KeyEvent.VK_LEFT, Id.PREVIOUS ), entry( KeyEvent.VK_RIGHT, Id.NEXT ),
+            entry( KeyEvent.VK_HOME, Id.FIRST ),  entry( KeyEvent.VK_END, Id.LAST ),      entry( KeyEvent.VK_DOWN, Id.SLOWER ),
+            entry( KeyEvent.VK_UP, Id.FASTER ),   entry( KeyEvent.VK_G, Id.GRID ),        entry( KeyEvent.VK_P, Id.PIP ),
+            entry( KeyEvent.VK_O, Id.SHOW_ORIGINAL ), entry( KeyEvent.VK_F, Id.SHOW_FINAL ),
+            entry( KeyEvent.VK_EQUALS, Id.ZOOM_IN ), entry( KeyEvent.VK_PLUS, Id.ZOOM_IN ), entry( KeyEvent.VK_ADD, Id.ZOOM_IN ),
+            entry( KeyEvent.VK_MINUS, Id.ZOOM_OUT ), entry( KeyEvent.VK_SUBTRACT, Id.ZOOM_OUT ), entry( KeyEvent.VK_0, Id.RESET_VIEW ) ) ;
 
     private PlayerKeys() {}
 

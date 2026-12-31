@@ -3,10 +3,13 @@ package com.sandy.arttutor.ui;
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
 import com.sandy.arttutor.io.TutorialFile ;
+import com.sandy.arttutor.model.Pin ;
+import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.ui.Panes.Pane ;
 import com.sandy.arttutor.ui.Panes.State ;
 import com.sandy.arttutor.ui.display.DisplayPanel ;
+import com.sandy.arttutor.ui.display.FilmStrip ;
 import com.sandy.arttutor.ui.library.LibraryPanel ;
 import com.sandy.arttutor.ui.paintings.PaintingsPanel ;
 import com.sandy.arttutor.ui.theme.ThemeManager ;
@@ -31,6 +34,7 @@ import java.awt.event.InputEvent ;
 import java.awt.event.MouseEvent ;
 import java.io.File ;
 import java.util.List ;
+import java.util.prefs.Preferences ;
 
 import static org.junit.Assert.* ;
 
@@ -105,7 +109,12 @@ public class TutorFrameTest {
     public void everythingIsBackAfterARestartWithoutExit() throws Exception {
         drag( 120 ) ;
         double share = share() ;
-        run( () -> { model.showStage( 1 ) ; model.faster() ; model.faster() ; frame.togglePane( Pane.LIBRARY ) ; } ) ;
+        run( () -> { model.showStage( 1 ) ; model.faster() ; model.faster() ; frame.togglePane( Pane.LIBRARY ) ;
+                      model.pin( new Pin( Shown.STAGE, 2 ) ) ; frame.zoom( 3 ) ; } ) ;
+        drag( stripSplit(), 0, -90 ) ;
+        String look = look() ;
+        int strip = stripHeight() ;
+        assertTrue( "taller: " + strip, strip > 180 ) ;
         double speed = model.getSecondsPerPicture() ;
         Thread.sleep( 700 ) ;               // saved shortly after the last change
         run( frame::dispose ) ;             // stopped, not exited
@@ -113,7 +122,12 @@ public class TutorFrameTest {
         assertEquals( share, share(), 0.01 ) ;
         assertEquals( 1, model.getStage() ) ;
         assertEquals( speed, model.getSecondsPerPicture(), 0 ) ;
-        assertEquals( "tutorials still hidden", 1, count( frame.getContentPane() ) ) ;
+        assertFalse( "tutorials still hidden", panes().isSeen( Pane.LIBRARY ) ) ;
+        assertTrue( model.isPinShowing() ) ;
+        assertEquals( new Pin( Shown.STAGE, 2 ), model.getPin() ) ;
+        assertEquals( look, look() ) ;
+        assertEquals( strip, stripHeight(), 2 ) ;
+        run( frame::resetView ) ;
         run( () -> frame.togglePane( Pane.LIBRARY ) ) ;
         Thread.sleep( 700 ) ;
     }
@@ -199,22 +213,34 @@ public class TutorFrameTest {
         return null ;
     }
 
-    private static int count( Container c ) {
-        int n = c instanceof JSplitPane ? 1 : 0 ;
-        for( Component k : c.getComponents() ) if( k instanceof Container d ) n += count( d ) ;
-        return n ;
+    /** The divider between the picture and the film strip. */
+    private JSplitPane stripSplit() {
+        return (JSplitPane) SwingUtilities.getAncestorOfClass( JSplitPane.class, find( panes(), FilmStrip.class ) ) ;
+    }
+
+    private int stripHeight() {
+        return find( panes(), FilmStrip.class ).getHeight() ;
+    }
+
+    /** How far the display is zoomed in and to where, as saved. */
+    private static String look() {
+        return Preferences.userNodeForPackage( DisplayPanel.class ).get( "look", "" ) ;
     }
 
     private void drag( int by ) throws Exception {
-        BasicSplitPaneDivider d = ( (BasicSplitPaneUI) split().getUI() ).getDivider() ;
-        run( () -> mouse( d, MouseEvent.MOUSE_PRESSED, 4 ) ) ;
-        run( () -> mouse( d, MouseEvent.MOUSE_DRAGGED, 4 + by ) ) ;
-        run( frame::validate ) ;
-        run( () -> mouse( d, MouseEvent.MOUSE_RELEASED, 4 ) ) ;     // the divider is under the pointer again
+        drag( split(), by, 0 ) ;
     }
 
-    private static void mouse( Component c, int id, int x ) {
-        c.dispatchEvent( new MouseEvent( c, id, 0, InputEvent.BUTTON1_DOWN_MASK, x, 50, 1, false, MouseEvent.BUTTON1 ) ) ;
+    private void drag( JSplitPane s, int dx, int dy ) throws Exception {
+        BasicSplitPaneDivider d = ( (BasicSplitPaneUI) s.getUI() ).getDivider() ;
+        run( () -> mouse( d, MouseEvent.MOUSE_PRESSED, 4, 4 ) ) ;
+        run( () -> mouse( d, MouseEvent.MOUSE_DRAGGED, 4 + dx, 4 + dy ) ) ;
+        run( frame::validate ) ;
+        run( () -> mouse( d, MouseEvent.MOUSE_RELEASED, 4, 4 ) ) ;     // the divider is under the pointer again
+    }
+
+    private static void mouse( Component c, int id, int x, int y ) {
+        c.dispatchEvent( new MouseEvent( c, id, 0, InputEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1 ) ) ;
     }
 
     private static void run( Runnable r ) throws Exception {

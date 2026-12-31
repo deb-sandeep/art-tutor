@@ -32,6 +32,11 @@ class TutorMenuBar extends JMenuBar {
         view.add( actions.get( Id.SHOW_ALL ) ) ;
         view.addSeparator() ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.GRID ) ) ) ;
+        view.add( new JCheckBoxMenuItem( actions.get( Id.PIP ) ) ) ;
+        view.add( actions.get( Id.PIN_DISPLAYED ) ) ;
+        view.addSeparator() ;
+        for( Id id : new Id[]{ Id.ZOOM_IN, Id.ZOOM_OUT, Id.RESET_VIEW } ) view.add( actions.get( id ) ) ;
+        view.add( new JCheckBoxMenuItem( actions.get( Id.PAN ) ) ) ;
         JMenu play = menu( actions, "Play", Id.PLAY, null, Id.FIRST, Id.PREVIOUS, Id.NEXT, Id.LAST, null, Id.SLOWER, Id.FASTER, null,
                            Id.SHOW_ORIGINAL, Id.SHOW_FINAL ) ;
         add( file ) ;

@@ -98,7 +98,7 @@ public class PictureView extends JComponent {
         setCursor( Cursor.getPredefinedCursor( Cursor.HAND_CURSOR ) ) ;
         MouseAdapter m = new MouseAdapter() {
             @Override public void mousePressed( MouseEvent e ) {
-                if( e.getButton() == MouseEvent.BUTTON1 && picture().contains( e.getPoint() ) ) onClick.run() ;
+                if( e.getButton() == MouseEvent.BUTTON1 && !e.isPopupTrigger() && picture().contains( e.getPoint() ) ) onClick.run() ;
             }
             @Override public void mouseEntered( MouseEvent e ) { hovered = true ;  repaint() ; }
             @Override public void mouseExited( MouseEvent e )  { hovered = false ; repaint() ; }

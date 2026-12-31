@@ -1,6 +1,7 @@
 package com.sandy.arttutor.model.event;
 
 import com.sandy.arttutor.io.Workspace.Entry ;
+import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 
 import java.util.List ;
@@ -20,6 +21,9 @@ public sealed interface TutorEvent {
      * @param stage the current stage, kept while the original or final painting is shown
      */
     record PictureChanged( Shown shown, int stage ) implements TutorEvent {}
+
+    /** Another picture is pinned over the display, or it was shown or hidden. */
+    record PinChanged( Pin pin, boolean showing ) implements TutorEvent {}
 
     /** Playback started, stopped or changed speed. */
     record PlaybackChanged( boolean playing, double secondsPerPicture ) implements TutorEvent {}

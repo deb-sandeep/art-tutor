@@ -31,7 +31,8 @@ public final class Icons {
     public enum Glyph {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
         CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
-        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, SLOWER, FASTER, REFERENCE, FINAL
+        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, SLOWER, FASTER, REFERENCE, FINAL, PICTURE_IN_PICTURE,
+        ZOOM_IN, ZOOM_OUT, PAN
     }
 
     private Icons() {}
@@ -282,6 +283,25 @@ public final class Icons {
                 g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;
                 polyline( g, 2, 12, 6, 7.5, 9, 10.5, 11, 8.5, 14, 11.5 ) ;
                 g.fill( new Ellipse2D.Double( 9.6, 4.4, 2.4, 2.4 ) ) ;
+                break ;
+            case ZOOM_IN:
+                magnifier( g ) ;
+                plus( g, 6.5, 6.5, 2.5 ) ;
+                break ;
+            case ZOOM_OUT:
+                magnifier( g ) ;
+                g.draw( new Line2D.Double( 4, 6.5, 9, 6.5 ) ) ;
+                break ;
+            case PAN:             // arrows all four ways
+                plus( g, 8, 8, 6 ) ;
+                polyline( g, 6.2, 3.6, 8, 1.8, 9.8, 3.6 ) ;
+                polyline( g, 6.2, 12.4, 8, 14.2, 9.8, 12.4 ) ;
+                polyline( g, 3.6, 6.2, 1.8, 8, 3.6, 9.8 ) ;
+                polyline( g, 12.4, 6.2, 14.2, 8, 12.4, 9.8 ) ;
+                break ;
+            case PICTURE_IN_PICTURE:
+                g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;
+                g.fill( new Rectangle2D.Double( 7.5, 7.5, 5, 4 ) ) ;
                 break ;
             case FINAL:           // a finishing flag
                 g.draw( new Line2D.Double( 4, 1.5, 4, 14.5 ) ) ;
