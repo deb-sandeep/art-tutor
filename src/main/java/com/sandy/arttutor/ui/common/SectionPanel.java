@@ -51,6 +51,10 @@ public class SectionPanel extends JPanel {
         revalidate() ;
     }
 
+    public String getTitle() {
+        return title.getText() ;
+    }
+
     /** Small grey text right after the title. */
     public void setSubtitle( String text ) {
         subtitle.setText( text ) ;

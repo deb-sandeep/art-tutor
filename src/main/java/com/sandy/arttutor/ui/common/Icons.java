@@ -30,7 +30,7 @@ public final class Icons {
 
     public enum Glyph {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
-        CROP, CHECK, MAXIMIZE, UNMAXIMIZE, SEARCH, LOCATE,
+        CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
         PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, SLOWER, FASTER, REFERENCE, FINAL
     }
 
@@ -241,17 +241,15 @@ public final class Icons {
                 g.draw( new Line2D.Double( 1.5, 5.8, 14.5, 5.8 ) ) ;
                 g.draw( new Line2D.Double( 1.5, 10.2, 14.5, 10.2 ) ) ;
                 break ;
-            case MAXIMIZE:    // arrows out to two corners
-                g.draw( new Line2D.Double( 9.5, 6.5, 13.5, 2.5 ) ) ;
-                polyline( g, 9.5, 2.5, 13.5, 2.5, 13.5, 6.5 ) ;
-                g.draw( new Line2D.Double( 6.5, 9.5, 2.5, 13.5 ) ) ;
-                polyline( g, 2.5, 9.5, 2.5, 13.5, 6.5, 13.5 ) ;
+            case MINIMIZE:    // the usual window buttons: a bar, a window, two windows
+                g.draw( new Line2D.Double( 3.5, 12, 12.5, 12 ) ) ;
                 break ;
-            case UNMAXIMIZE:  // arrows in from two corners
-                g.draw( new Line2D.Double( 13.5, 2.5, 9.5, 6.5 ) ) ;
-                polyline( g, 9.5, 2.5, 9.5, 6.5, 13.5, 6.5 ) ;
-                g.draw( new Line2D.Double( 2.5, 13.5, 6.5, 9.5 ) ) ;
-                polyline( g, 2.5, 9.5, 6.5, 9.5, 6.5, 13.5 ) ;
+            case MAXIMIZE:
+                g.draw( new RoundRectangle2D.Double( 3, 3, 10, 10, 1.5, 1.5 ) ) ;
+                break ;
+            case RESTORE:
+                g.draw( new RoundRectangle2D.Double( 2.5, 5.5, 8, 8, 1.5, 1.5 ) ) ;
+                polyline( g, 5.5, 5.2, 5.5, 2.5, 13.5, 2.5, 13.5, 10.5, 10.8, 10.5 ) ;
                 break ;
             case PLAY:
                 fillShape( g, 4, 2.5, 13.5, 8, 4, 13.5 ) ;

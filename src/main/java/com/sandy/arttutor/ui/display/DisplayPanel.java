@@ -51,11 +51,6 @@ public class DisplayPanel extends SectionPanel {
         gridControls = new GridControls( grid, this::setGrid ) ;
         addHeaderControl( gridControls ) ;
         addHeaderControl( Icons.iconOnly( new JToggleButton( actions.get( Id.GRID ) ), Glyph.GRID ) ) ;
-        JButton max = Icons.iconOnly( new JButton( actions.get( Id.MAXIMIZE_DISPLAY ) ), Glyph.MAXIMIZE ) ;
-        actions.get( Id.MAXIMIZE_DISPLAY ).addPropertyChangeListener( e -> {
-            if( "SmallIcon".equals( e.getPropertyName() ) ) max.setIcon( (javax.swing.Icon) e.getNewValue() ) ;
-        } ) ;
-        addHeaderControl( max ) ;
 
         JPanel easel = new JPanel( new BorderLayout() ) {
             @Override

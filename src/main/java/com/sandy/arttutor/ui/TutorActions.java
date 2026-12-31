@@ -27,7 +27,7 @@ public final class TutorActions {
 
     public enum Id {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, EXIT,
-        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, MAXIMIZE_DISPLAY, GRID,
+        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID,
         PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL,
         ABOUT
     }
@@ -38,9 +38,9 @@ public final class TutorActions {
         void openWorkspace() ;
         void openTutorialFolder() ;
         void reveal() ;
-        void toggleLibrary() ;
-        void togglePaintings() ;
+        void togglePane( Panes.Pane p ) ;
         void toggleMaximized() ;
+        void showAllPanes() ;
         void toggleGrid() ;
         void requestExit() ;
         void showAbout() ;
@@ -66,9 +66,11 @@ public final class TutorActions {
         define( Id.THEME_DARK,  "Dark",  null, () -> themes.setTheme( Theme.DARK ), null ) ;
         followTheme( themes.getTheme() ) ;
         themes.addListener( this::followTheme ) ;
-        define( Id.LIBRARY,          "Tutorials",        key( KeyEvent.VK_1, MENU ), host::toggleLibrary, "Show or hide the list of tutorials" ) ;
-        define( Id.PAINTINGS,        "Paintings",        key( KeyEvent.VK_2, MENU ), host::togglePaintings, "Show or hide the original and final painting" ) ;
-        define( Id.MAXIMIZE_DISPLAY, "Maximize display", key( KeyEvent.VK_ENTER, MENU | SHIFT ), host::toggleMaximized, null ) ;
+        define( Id.LIBRARY,          "Tutorials",        key( KeyEvent.VK_1, MENU ), () -> host.togglePane( Panes.Pane.LIBRARY ), "Show or hide the list of tutorials" ) ;
+        define( Id.PAINTINGS,        "Paintings",        key( KeyEvent.VK_2, MENU ), () -> host.togglePane( Panes.Pane.PAINTINGS ), "Show or hide the original and final painting" ) ;
+        define( Id.DISPLAY,          "Display",          key( KeyEvent.VK_3, MENU ), () -> host.togglePane( Panes.Pane.DISPLAY ), "Show or hide the large picture and its controls" ) ;
+        define( Id.SHOW_ALL,         "Restore all panes", key( KeyEvent.VK_0, MENU ), host::showAllPanes, "Open every pane that is hidden, minimised or covered" ) ;
+        define( Id.MAXIMIZE_DISPLAY, "Maximise display", key( KeyEvent.VK_ENTER, MENU | SHIFT ), host::toggleMaximized, null ) ;
         define( Id.GRID,             "Grid",             null, host::toggleGrid, "Show or hide the grid (G)" ) ;
 
         define( Id.PLAY,     "Play",             null, model::togglePlay, "Space" ) ;
@@ -88,7 +90,6 @@ public final class TutorActions {
         icon( Id.PREVIOUS,     Glyph.PREVIOUS ) ;      icon( Id.NEXT, Glyph.NEXT ) ;
         icon( Id.SLOWER,       Glyph.SLOWER ) ;        icon( Id.FASTER, Glyph.FASTER ) ;
         icon( Id.SHOW_ORIGINAL, Glyph.REFERENCE ) ;    icon( Id.SHOW_FINAL, Glyph.FINAL ) ;
-        showMaximized( false ) ;
         follow() ;
         model.addListener( e -> follow() ) ;
     }
@@ -97,10 +98,15 @@ public final class TutorActions {
         return actions.get( id ) ;
     }
 
-    void showMaximized( boolean maximized ) {
+    /** Brings the View menu in step with the panes. */
+    void follow( Panes panes ) {
+        get( Id.LIBRARY )  .putValue( Action.SELECTED_KEY, panes.isSeen( Panes.Pane.LIBRARY ) ) ;
+        get( Id.PAINTINGS ).putValue( Action.SELECTED_KEY, panes.isSeen( Panes.Pane.PAINTINGS ) ) ;
+        get( Id.DISPLAY )  .putValue( Action.SELECTED_KEY, panes.isSeen( Panes.Pane.DISPLAY ) ) ;
+        boolean max = panes.isMaximized( Panes.Pane.DISPLAY ) ;
         Action a = get( Id.MAXIMIZE_DISPLAY ) ;
-        a.putValue( Action.NAME, maximized ? "Restore panels" : "Maximize display" ) ;
-        a.putValue( Action.SMALL_ICON, Icons.of( maximized ? Glyph.UNMAXIMIZE : Glyph.MAXIMIZE ) ) ;
+        a.putValue( Action.NAME, max ? "Restore display" : "Maximise display" ) ;
+        a.putValue( Action.SMALL_ICON, Icons.of( max ? Glyph.RESTORE : Glyph.MAXIMIZE ) ) ;
     }
 
     private void follow() {
