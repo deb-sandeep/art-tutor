@@ -61,9 +61,10 @@ class PictureInPicture extends ZoomView {
         }
     }
 
-    private static final int EDGE = 9, BUTTON = 24, BAR = 28, SMALLEST = 120 ;
+    private static final int EDGE = 9, BUTTON = 24, BAR = 28, SMALLEST = 130 ;
 
     private enum Button {
+        AREA( Glyph.CROP, "Zoom to an area: drag a box over it" ),
         ZOOM_OUT( Glyph.ZOOM_OUT, "Zoom out" ), ZOOM_IN( Glyph.ZOOM_IN, "Zoom in" ), RESET( Glyph.RESET, "Reset view" ), CLOSE( Glyph.CLOSE, "Close" ) ;
 
         final Glyph  glyph ;
@@ -88,7 +89,7 @@ class PictureInPicture extends ZoomView {
      * @param onClose called when its close button is pressed
      */
     PictureInPicture( ImageStore store, Place place, Runnable onMoved, Runnable onLook, Runnable onClose ) {
-        super( store, onLook, z -> {} ) ;
+        super( store, onLook, null ) ;             // an area drawn on it is zoomed to
         this.place   = place ;
         this.onMoved = onMoved ;
         this.onClose = onClose ;
@@ -102,7 +103,7 @@ class PictureInPicture extends ZoomView {
                     return ;
                 }
                 setEdges( e.getPoint() ) ;
-                if( canPan() && pansFrom( e.getPoint() ) ) return ;       // the picture moves, not the window
+                if( ( canPan() || isSelecting() ) && pansFrom( e.getPoint() ) ) return ;       // the picture moves, not the window
                 from = onPanel( e ) ;
                 was  = getBounds() ;
             }
@@ -126,7 +127,12 @@ class PictureInPicture extends ZoomView {
             public void mouseMoved( MouseEvent e ) {
                 setEdges( e.getPoint() ) ;
                 Button b = button( e.getPoint() ) ;
-                boolean hand = b != null || canPan() && pansFrom( e.getPoint() ) ;
+                boolean inside = pansFrom( e.getPoint() ) ;
+                if( isSelecting() && inside ) {
+                    setCursor( Cursor.getPredefinedCursor( Cursor.CROSSHAIR_CURSOR ) ) ;
+                    return ;
+                }
+                boolean hand = b != null || canPan() && inside ;
                 setCursor( Cursor.getPredefinedCursor( hand ? Cursor.HAND_CURSOR : cursor() ) ) ;
                 setToolTipText( b == null ? null : b.label ) ;
             }
@@ -144,6 +150,7 @@ class PictureInPicture extends ZoomView {
 
     private void press( Button b ) {
         switch( b ) {
+            case AREA     -> setSelecting( !isSelecting() ) ;
             case ZOOM_OUT -> zoom( -1 ) ;
             case ZOOM_IN  -> zoom( 1 ) ;
             case RESET    -> setLook( Look.WHOLE ) ;
@@ -235,13 +242,13 @@ class PictureInPicture extends ZoomView {
             g.setColor( new Color( 0, 0, 0, 165 ) ) ;
             g.fillRect( 0, 0, getWidth(), BAR ) ;
             for( Button b : Button.values() ) {
-                boolean on = b == Button.CLOSE || ( b == Button.ZOOM_IN ? getLook().zoom() < MAX : getLook().zoom() > 1 ) ;
+                boolean on = b == Button.CLOSE || b == Button.AREA || ( b == Button.ZOOM_IN ? getLook().zoom() < MAX : getLook().zoom() > 1 ) ;
                 g.setComposite( AlphaComposite.SrcOver.derive( on ? 1f : 0.35f ) ) ;
                 Rectangle c = box( b ) ;
                 Icons.of( b.glyph, Color.WHITE ).paintIcon( this, g, c.x + 4, c.y + 4 ) ;
             }
             g.setComposite( AlphaComposite.SrcOver ) ;
-            if( getWidth() > 170 ) {
+            if( getWidth() > 190 ) {
                 g.setRenderingHint( RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON ) ;
                 g.setFont( UIManager.getFont( "Label.font" ) ) ;
                 g.setColor( Color.WHITE ) ;

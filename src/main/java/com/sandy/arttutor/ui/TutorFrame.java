@@ -10,6 +10,7 @@ import com.sandy.arttutor.ui.TutorActions.Id ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.Prefs ;
 import com.sandy.arttutor.ui.display.DisplayPanel ;
+import com.sandy.arttutor.ui.display.VideoPlace ;
 import com.sandy.arttutor.ui.library.FreeSpace ;
 import com.sandy.arttutor.ui.library.LibraryPanel ;
 import com.sandy.arttutor.ui.paintings.PaintingsPanel ;
@@ -261,6 +262,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     @Override public void resetView()                { display.resetView() ; }
     @Override public void toggleZone()               { display.toggleZone() ; }
     @Override public void toggleVideo()              { display.toggleVideo() ; }
+    @Override public void placeVideo( VideoPlace p ) { display.placeVideo( p ) ; }
     @Override public void togglePan()                { display.togglePan() ; }
     @Override public void showAllPanes()             { panes.showAll() ; }
 

@@ -173,6 +173,36 @@ public class DisplayTest {
         assertEquals( 1, closed ) ;
     }
 
+    /** An area drawn in the small window fills it, and the window itself stays where it is. */
+    @Test
+    public void zoomsToAnArea() {
+        PictureInPicture v = pip( new Place( 0, 0, 0.5 ), 800, 600 ) ;       // 400 × 200
+        Rectangle window = v.getBounds() ;
+        v.setSelecting( true ) ;
+        drag( v, 100, 100, 200, 150 ) ;
+        assertEquals( window, v.getBounds() ) ;
+        assertFalse( v.isSelecting() ) ;
+        assertEquals( 4, v.getLook().zoom(), 0.1 ) ;
+        assertEquals( 0.375, v.getLook().x(), 0.01 ) ;
+        assertEquals( 0.625, v.getLook().y(), 0.02 ) ;
+        v.setLook( Look.WHOLE ) ;
+        v.setZone( new Zone( 0.5, 0, 0.5, 0.5 ) ) ;
+        v.lookAt( new Zone( 0.5, 0, 0.25, 0.25 ) ) ;             // shares of the whole picture, not of the zone
+        assertEquals( new Look( 2, 0.25, 0.25 ), v.getLook() ) ;
+    }
+
+    @Test
+    public void videoPartForAZoneOfTheStage() {
+        var frame = new com.sandy.arttutor.media.Video.Info( 60, 1000, 500, 30 ) ;
+        var q = com.sandy.arttutor.core.Quad.rect( 200, 100, 600, 300 ) ;
+        Zone all = VideoDeck.within( q, frame, Zone.ALL ), half = VideoDeck.within( q, frame, new Zone( 0.5, 0.5, 0.5, 0.5 ) ) ;
+        assertEquals( 0.2, all.x(), 1e-9 ) ;
+        assertEquals( 0.6, all.width(), 1e-9 ) ;
+        assertEquals( 0.5, half.x(), 1e-9 ) ;
+        assertEquals( 0.5, half.y(), 1e-9 ) ;
+        assertEquals( 0.3, half.height(), 1e-9 ) ;
+    }
+
     private static void click( Component c, int x, int y ) {
         send( c, MouseEvent.MOUSE_PRESSED, x, y ) ;
         send( c, MouseEvent.MOUSE_RELEASED, x, y ) ;

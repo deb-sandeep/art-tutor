@@ -45,6 +45,11 @@ and run its `arttutor` script. `mvn test` runs the tests.
 - **Video**: V, or a right-click on a thumbnail, plays the video from that
   picture's moment, in its place. Space pauses, ← → skip 10 seconds, Home goes back
   to where it started and Esc closes it. Clicking a thumbnail jumps to its moment. "Painting only" hides the table and palette.
+  The windows button beside it, or the Play menu, moves the video into a small
+  window over the display or a window of its own for another screen. The stages stay
+  on display then; with "Follow stages" on, choosing one takes the video there too.
+- **Zoom to an area**: right-click the video or the small picture window, then drag
+  a box over the part to see larger.
 - **Focus zone**: only the part you chose is shown, filling the display, in
   every stage, the original, the final painting and the small window. It is kept
   for each tutorial.

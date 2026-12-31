@@ -63,11 +63,11 @@ class ZoomView extends PictureView {
 
     /**
      * @param onLook called when the user zooms or moves the picture
-     * @param onZone takes the zone the user has drawn
+     * @param onZone takes the zone the user has drawn; null to zoom in on it
      */
     ZoomView( ImageStore store, Runnable onLook, Consumer<Zone> onZone ) {
         super( store ) ;
-        this.onZone = onZone ;
+        this.onZone = onZone != null ? onZone : this::lookAt ;
         this.onLook = onLook ;
         MouseAdapter m = new MouseAdapter() {
             @Override
@@ -98,7 +98,7 @@ class ZoomView extends PictureView {
                 if( !selecting || b == null || b.width < 12 || b.height < 12 ) return ;      // a click, not a zone
                 setSelecting( false ) ;
                 Zone z = getZone() ;
-                onZone.accept( new Zone( z.x() + z.width()  * ( b.x - r.x ) / r.width, z.y() + z.height() * ( b.y - r.y ) / r.height,
+                ZoomView.this.onZone.accept( new Zone( z.x() + z.width()  * ( b.x - r.x ) / r.width, z.y() + z.height() * ( b.y - r.y ) / r.height,
                                          z.width() * b.width / r.width, z.height() * b.height / r.height ) ) ;
             }
 
@@ -127,6 +127,13 @@ class ZoomView extends PictureView {
         setCursor( Cursor.getPredefinedCursor( selecting ? Cursor.CROSSHAIR_CURSOR : canPan() ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR ) ) ;
         repaint() ;
         onLook.run() ;
+    }
+
+    /** Zooms in until this part of the picture, as the user drew it, fills the view as far as its shape allows. */
+    void lookAt( Zone part ) {
+        Zone z = getZone() ;
+        double w = part.width() / z.width(), h = part.height() / z.height() ;
+        setLook( new Look( Math.min( 1 / w, 1 / h ), ( part.x() - z.x() ) / z.width() + w / 2, ( part.y() - z.y() ) / z.height() + h / 2 ) ) ;
     }
 
     /** Lets the user draw a focus zone with the next drag, or stops that. */

@@ -28,6 +28,7 @@ class VideoBar extends JPanel {
         void restart() ;
         void setVolume( double v ) ;
         void setPaintingOnly( boolean b ) ;
+        void setFollowing( boolean b ) ;
     }
 
     static final double SKIP = 10 ;
@@ -37,10 +38,11 @@ class VideoBar extends JPanel {
     private final JSlider place = new JSlider( 0, 1, 0 ), loud = new JSlider( 0, 100, 100 ) ;
     private final JLabel  time  = new JLabel() ;
     private final JToggleButton only = new JToggleButton( "Painting only" ) ;
+    private final JToggleButton follow = new JToggleButton( "Follow stages" ) ;
     private double  duration ;
     private boolean showing ;                   // the slider is following the video, not the user
 
-    VideoBar( Control c, double volume, boolean paintingOnly ) {
+    VideoBar( Control c, double volume, boolean paintingOnly, boolean following ) {
         setLayout( new BorderLayout( 8, 4 ) ) ;
         setBorder( BorderFactory.createEmptyBorder( 4, 10, 6, 10 ) ) ;
         JButton restart = Icons.iconOnly( new JButton(), Glyph.FIRST ) ;
@@ -70,14 +72,18 @@ class VideoBar extends JPanel {
         only.setSelected( paintingOnly ) ;
         only.setToolTipText( "Show the same part of the video as the stages, without the table and palette" ) ;
         only.addActionListener( e -> c.setPaintingOnly( only.isSelected() ) ) ;
+        follow.setFocusable( false ) ;
+        follow.setSelected( following ) ;
+        follow.setToolTipText( "Go to a stage's moment when you choose it. Turn off to leave the video where it is." ) ;
+        follow.addActionListener( e -> c.setFollowing( follow.isSelected() ) ) ;
         add( place, BorderLayout.CENTER ) ;
         add( time, BorderLayout.EAST ) ;
         JPanel row = new JPanel() ;
         row.setLayout( new BoxLayout( row, BoxLayout.X_AXIS ) ) ;
         row.add( Box.createHorizontalGlue() ) ;
-        for( JComponent x : new JComponent[]{ restart, skip( "−10 s", c, -SKIP ), play, skip( "+10 s", c, SKIP ), only, new JLabel( "Volume" ), loud } ) {
+        for( JComponent x : new JComponent[]{ restart, skip( "−10 s", c, -SKIP ), play, skip( "+10 s", c, SKIP ), only, follow, new JLabel( "Volume" ), loud } ) {
             row.add( x ) ;
-            row.add( Box.createHorizontalStrut( x == only ? 14 : 6 ) ) ;
+            row.add( Box.createHorizontalStrut( x == follow ? 14 : 6 ) ) ;
         }
         row.add( Box.createHorizontalGlue() ) ;
         add( row, BorderLayout.SOUTH ) ;
@@ -100,6 +106,11 @@ class VideoBar extends JPanel {
         time.setPreferredSize( d ) ;
         time.setMinimumSize( d ) ;
         time.setMaximumSize( d ) ;
+    }
+
+    /** @param b true if the stages are on display at the same time */
+    void setBesideStages( boolean b ) {
+        follow.setVisible( b ) ;
     }
 
     void setPaintingOnlyPossible( boolean b ) {

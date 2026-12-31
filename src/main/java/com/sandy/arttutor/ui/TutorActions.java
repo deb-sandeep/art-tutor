@@ -4,6 +4,7 @@ import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.ui.common.Icons ;
+import com.sandy.arttutor.ui.display.VideoPlace ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.theme.ThemeManager ;
 import com.sandy.arttutor.ui.theme.ThemeManager.Theme ;
@@ -31,7 +32,7 @@ public final class TutorActions {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, FREE_SPACE, EXIT,
         THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID, PIP, PIN_DISPLAYED,
         ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
-        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO,
+        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO, VIDEO_DISPLAY, VIDEO_SMALL, VIDEO_WINDOW,
         ABOUT
     }
 
@@ -51,6 +52,7 @@ public final class TutorActions {
         void togglePan() ;
         void toggleZone() ;
         void toggleVideo() ;
+        void placeVideo( VideoPlace p ) ;
         void requestExit() ;
         void showAbout() ;
     }
@@ -104,6 +106,9 @@ public final class TutorActions {
         define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( Shown.REFERENCE ), "O; again to go back to the stage" ) ;
         define( Id.SHOW_FINAL,    "Show final painting", null, () -> model.show( Shown.FINAL ),     "F; again to go back to the stage" ) ;
         define( Id.PLAY_VIDEO, "Play video from here", null, host::toggleVideo, "Play the video from the moment of the picture on display; again to go back (V)" ) ;
+        define( Id.VIDEO_DISPLAY, "Video in the display",      null, () -> host.placeVideo( VideoPlace.DISPLAY ), "In place of the picture" ) ;
+        define( Id.VIDEO_SMALL,   "Video in a small window",   null, () -> host.placeVideo( VideoPlace.SMALL ),   "Over the display, beside the stages" ) ;
+        define( Id.VIDEO_WINDOW,  "Video in its own window",   null, () -> host.placeVideo( VideoPlace.WINDOW ),  "To put on another screen" ) ;
         define( Id.ABOUT, "About Art Tutor", null, host::showAbout, null ) ;
 
         icon( Id.NEW_TUTORIAL, Glyph.NEW_FILE ) ;      icon( Id.OPEN_WORKSPACE, Glyph.OPEN_FOLDER ) ;
@@ -147,7 +152,8 @@ public final class TutorActions {
         get( Id.FREE_SPACE )  .setEnabled( open ) ;
         get( Id.PIN_DISPLAYED ).setEnabled( open ) ;
         get( Id.PIP ).setEnabled( open ) ;
-        get( Id.PLAY_VIDEO ).setEnabled( model.videoFile().isPresent() ) ;
+        boolean video = model.videoFile().isPresent() ;
+        for( Id id : new Id[]{ Id.PLAY_VIDEO, Id.VIDEO_DISPLAY, Id.VIDEO_SMALL, Id.VIDEO_WINDOW } ) get( id ).setEnabled( video ) ;
         get( Id.FOCUS_ZONE ).setEnabled( open ) ;
         get( Id.PIP ).putValue( Action.SELECTED_KEY, model.isPinShowing() ) ;
         get( Id.SHOW_ORIGINAL ).setEnabled( model.picture( Shown.REFERENCE ).isPresent() ) ;

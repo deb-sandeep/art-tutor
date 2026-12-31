@@ -18,7 +18,7 @@ public class DisplayPinchTest {
             DisplayPanel d = TutorActionsForTest.displayPanel() ;
             d.setSize( 900, 700 ) ;
             layOut( d ) ;
-            ZoomView large = find( d, ZoomView.class ), small = find( d, PictureInPicture.class ) ;
+            ZoomView large = find( d, ZoomView.class ), small = named( d, "picture" ) ;
             small.setVisible( true ) ;
             d.pinch( 1.5, SwingUtilities.convertPoint( small, new Point( 40, 40 ), d ) ) ;
             assertEquals( 1.5, small.getLook().zoom(), 1e-6 ) ;
@@ -37,6 +37,15 @@ public class DisplayPinchTest {
     private static void layOut( Container c ) {
         c.doLayout() ;
         for( Component k : c.getComponents() ) if( k instanceof Container d ) layOut( d ) ;
+    }
+
+    private static ZoomView named( Container c, String name ) {
+        for( Component k : c.getComponents() ) {
+            if( name.equals( k.getName() ) && k instanceof ZoomView v ) return v ;
+            ZoomView v = k instanceof Container d ? named( d, name ) : null ;
+            if( v != null ) return v ;
+        }
+        return null ;
     }
 
     private static <T> T find( Container c, Class<T> type ) {

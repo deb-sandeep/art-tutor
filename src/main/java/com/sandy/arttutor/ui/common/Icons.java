@@ -31,7 +31,7 @@ public final class Icons {
     public enum Glyph {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
         CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
-        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, SLOWER, FASTER, REFERENCE, FINAL, PICTURE_IN_PICTURE,
+        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, SLOWER, FASTER, REFERENCE, FINAL, PICTURE_IN_PICTURE, WINDOWS,
         ZOOM_IN, ZOOM_OUT, PAN
     }
 
@@ -259,6 +259,10 @@ public final class Icons {
             case RESTORE:
                 g.draw( new RoundRectangle2D.Double( 2.5, 5.5, 8, 8, 1.5, 1.5 ) ) ;
                 polyline( g, 5.5, 5.2, 5.5, 2.5, 13.5, 2.5, 13.5, 10.5, 10.8, 10.5 ) ;
+                break ;
+            case WINDOWS:         // one window behind another
+                g.draw( new Rectangle2D.Double( 1.5, 5.5, 9, 8 ) ) ;
+                polyline( g, 5, 5, 5, 2.5, 14.5, 2.5, 14.5, 10.5, 11, 10.5 ) ;
                 break ;
             case PLAY:
                 fillShape( g, 4, 2.5, 13.5, 8, 4, 13.5 ) ;
