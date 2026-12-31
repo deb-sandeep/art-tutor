@@ -106,12 +106,12 @@ public class DisplayTest {
 
     // ---------------- Picture in picture ----------------
 
-    private int moved ;
+    private int moved, closed ;
 
     private PictureInPicture pip( Place p, int w, int h ) {
         JPanel panel = new JPanel( null ) ;
         panel.setSize( w, h ) ;
-        PictureInPicture v = new PictureInPicture( new ImageStore( 0, 2 ), p, () -> moved++, () -> {} ) ;
+        PictureInPicture v = new PictureInPicture( new ImageStore( 0, 2 ), p, () -> moved++, () -> {}, () -> closed++ ) ;
         v.setImage( PICTURE ) ;
         panel.add( v ) ;
         v.setBounds( p.in( w, h, 2 ) ) ;
@@ -145,6 +145,37 @@ public class DisplayTest {
         drag( v, 2, 2, 5000, 5000 ) ;
         assertTrue( "still big enough to grab", v.getWidth() >= 100 ) ;
         assertEquals( v.getBounds(), v.getPlace().in( 800, 600, 2 ) ) ;
+    }
+
+    /** Its buttons, and that a drag moves the picture once zoomed in but the bar still moves the window. */
+    @Test
+    public void zoomsAndPansInside() {
+        PictureInPicture v = pip( new Place( 0, 0, 0.5 ), 800, 600 ) ;       // 400 × 200
+        click( v, 400 - 4 - 60, 14 ) ;                 // zoom in
+        click( v, 400 - 4 - 60, 14 ) ;
+        assertEquals( ZoomView.STEP * ZoomView.STEP, v.getLook().zoom(), 1e-6 ) ;
+        Rectangle window = v.getBounds(), picture = v.picture() ;
+        drag( v, 200, 100, 170, 90 ) ;
+        assertEquals( "the window stays", window, v.getBounds() ) ;
+        assertEquals( new Point( picture.x - 30, picture.y - 10 ), v.picture().getLocation() ) ;
+        assertEquals( v.getLook(), Look.parse( v.getLook().toText() ) ) ;
+        Look look = v.getLook() ;
+        drag( v, 100, 14, 150, 44 ) ;
+        assertEquals( new Rectangle( 50, 30, 400, 200 ), v.getBounds() ) ;
+        assertEquals( "the view stays", look, v.getLook() ) ;
+        click( v, 400 - 4 - 84, 14 ) ;                 // zoom out
+        assertEquals( ZoomView.STEP, v.getLook().zoom(), 1e-6 ) ;
+        click( v, 400 - 4 - 36, 14 ) ;                 // reset
+        assertEquals( Look.WHOLE, v.getLook() ) ;
+        drag( v, 200, 100, 210, 100 ) ;
+        assertEquals( "the whole picture: a drag moves the window again", 60, v.getX() ) ;
+        click( v, 400 - 4 - 12, 14 ) ;
+        assertEquals( 1, closed ) ;
+    }
+
+    private static void click( Component c, int x, int y ) {
+        send( c, MouseEvent.MOUSE_PRESSED, x, y ) ;
+        send( c, MouseEvent.MOUSE_RELEASED, x, y ) ;
     }
 
     private static void drag( Component c, int x, int y, int toX, int toY ) {

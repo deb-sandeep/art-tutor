@@ -39,7 +39,7 @@ public class DisplayPanel extends SectionPanel {
 
     private final Preferences prefs = Preferences.userNodeForPackage( DisplayPanel.class ) ;
     private static final String PREF_PIP = "pictureInPicture", PREF_STRIP = "filmStripHeight",
-            PREF_LOOK = "look", PREF_PAN = "pan", PREF_ZONES = "zones" ;
+            PREF_LOOK = "look", PREF_PIP_LOOK = "pictureInPictureLook", PREF_PAN = "pan", PREF_ZONES = "zones" ;
     private static final int    MARGIN = 12 ;
 
     private final PictureInPicture pip ;
@@ -78,7 +78,7 @@ public class DisplayPanel extends SectionPanel {
         catch( RuntimeException ignored ) {
             // never moved yet
         }
-        pip = new PictureInPicture( store, p, this::savePlace, () -> model.setPinShowing( false ) ) ;
+        pip = new PictureInPicture( store, p, this::savePlace, this::pipLookChanged, () -> model.setPinShowing( false ) ) ;
         pip.setVisible( false ) ;
         pip.setComponentPopupMenu( pipMenu( model ) ) ;
         JPopupMenu keep = new JPopupMenu() ;
@@ -138,7 +138,8 @@ public class DisplayPanel extends SectionPanel {
             if( e instanceof TutorEvent.TutorialOpened o && o.entry() != null ) {
                 view.setSelecting( false ) ;
                 showZone( Zone.parse( prefs.node( PREF_ZONES ).get( zoneKey(), "" ) ) ) ;
-                view.setLook( opened ? ZoomView.Look.WHOLE : loadLook() ) ;       // the first one opens as it was left
+                view.setLook( opened ? ZoomView.Look.WHOLE : ZoomView.Look.parse( saved ) ) ;       // the first one opens as it was left
+                pip.setLook( opened ? ZoomView.Look.WHOLE : ZoomView.Look.parse( prefs.get( PREF_PIP_LOOK, "" ) ) ) ;
                 opened = true ;
             }
             else if( e instanceof TutorEvent.PictureChanged ) showPicture() ;
@@ -205,6 +206,7 @@ public class DisplayPanel extends SectionPanel {
         Prefs.flush( prefs ) ;
         showZone( z ) ;
         view.setLook( ZoomView.Look.WHOLE ) ;
+        pip.setLook( ZoomView.Look.WHOLE ) ;
         showTitle() ;
     }
 
@@ -225,26 +227,24 @@ public class DisplayPanel extends SectionPanel {
         actions.get( Id.RESET_VIEW ).setEnabled( l.zoom() > 1 ) ;
         actions.get( Id.FOCUS_ZONE ).putValue( javax.swing.Action.SELECTED_KEY, view.isSelecting() || !view.getZone().equals( Zone.ALL ) ) ;
         actions.get( Id.PAN ).putValue( javax.swing.Action.SELECTED_KEY, view.isPanning() ) ;
-        prefs.put( PREF_LOOK, l.zoom() + "," + l.x() + "," + l.y() ) ;
+        prefs.put( PREF_LOOK, l.toText() ) ;
         prefs.putBoolean( PREF_PAN, view.isPanning() ) ;
     }
 
-    private ZoomView.Look loadLook() {
-        try {
-            String[] p = saved.split( "," ) ;
-            return new ZoomView.Look( Double.parseDouble( p[0] ), Double.parseDouble( p[1] ), Double.parseDouble( p[2] ) ) ;
-        }
-        catch( RuntimeException e ) {
-            return ZoomView.Look.WHOLE ;
-        }
+    private void pipLookChanged() {
+        prefs.put( PREF_PIP_LOOK, pip.getLook().toText() ) ;
     }
 
     /** What to show in the small window, from the window itself. */
-    private static JPopupMenu pipMenu( TutorModel model ) {
+    private JPopupMenu pipMenu( TutorModel model ) {
         JPopupMenu m = new JPopupMenu() ;
         m.add( "Original" )      .addActionListener( e -> model.pin( new Pin( Shown.REFERENCE, 0 ) ) ) ;
         m.add( "Final painting" ).addActionListener( e -> model.pin( Pin.FINAL ) ) ;
         m.add( "Current stage" ) .addActionListener( e -> model.pin( new Pin( Shown.STAGE, model.getStage() ) ) ) ;
+        m.addSeparator() ;
+        m.add( "Zoom in" )       .addActionListener( e -> pip.zoom( 1 ) ) ;
+        m.add( "Zoom out" )      .addActionListener( e -> pip.zoom( -1 ) ) ;
+        m.add( "Reset view" )    .addActionListener( e -> pip.setLook( ZoomView.Look.WHOLE ) ) ;
         m.addSeparator() ;
         m.add( "Close" )         .addActionListener( e -> model.setPinShowing( false ) ) ;
         return m ;

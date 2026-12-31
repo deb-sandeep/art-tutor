@@ -38,7 +38,9 @@ and run its `arttutor` script. `mvn test` runs the tests.
   thumbnails, which grow with their strip.
 - **Picture-in-picture**: right-click any picture to show it in a small window
   over the display, and compare the stages with it. Drag the window to move it,
-  or its edges to resize it.
+  or its edges to resize it. Point at it for buttons to zoom, reset and close;
+  once zoomed in, drag the picture to move about in it, and the bar at the top
+  to move the window.
 - **Focus zone**: only the part you chose is shown, filling the display, in
   every stage, the original, the final painting and the small window. It is kept
   for each tutorial.

@@ -33,6 +33,21 @@ class ZoomView extends PictureView {
             x    = Math.max( 0, Math.min( 1, x ) ) ;
             y    = Math.max( 0, Math.min( 1, y ) ) ;
         }
+
+        String toText() {
+            return zoom + "," + x + "," + y ;
+        }
+
+        /** @return WHOLE if the text isn't a look */
+        static Look parse( String text ) {
+            try {
+                String[] p = text.split( "," ) ;
+                return new Look( Double.parseDouble( p[0] ), Double.parseDouble( p[1] ), Double.parseDouble( p[2] ) ) ;
+            }
+            catch( RuntimeException e ) {
+                return WHOLE ;
+            }
+        }
     }
 
     static final double MAX = 8, STEP = 1.25 ;
@@ -57,7 +72,7 @@ class ZoomView extends PictureView {
         MouseAdapter m = new MouseAdapter() {
             @Override
             public void mousePressed( MouseEvent e ) {
-                if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 || !selecting && !canPan() ) return ;
+                if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 || !selecting && !( canPan() && pansFrom( e.getPoint() ) ) ) return ;
                 from = e.getPoint() ;
                 was  = picture() ;
             }
@@ -150,8 +165,13 @@ class ZoomView extends PictureView {
         return panning ;
     }
 
-    private boolean canPan() {
+    boolean canPan() {
         return panning && look.zoom() > 1 ;
+    }
+
+    /** Whether a drag that starts here moves the picture. */
+    boolean pansFrom( Point p ) {
+        return true ;
     }
 
     /** Zooms in or out by a number of steps about the middle of the view. */

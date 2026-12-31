@@ -1,8 +1,11 @@
 package com.sandy.arttutor.ui.display;
 
+import com.sandy.arttutor.ui.common.Icons ;
+import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.common.ImageStore ;
-import com.sandy.arttutor.ui.common.PictureView ;
 
+import javax.swing.UIManager ;
+import java.awt.AlphaComposite ;
 import java.awt.BasicStroke ;
 import java.awt.Color ;
 import java.awt.Cursor ;
@@ -14,7 +17,6 @@ import java.awt.Rectangle ;
 import java.awt.RenderingHints ;
 import java.awt.event.MouseAdapter ;
 import java.awt.event.MouseEvent ;
-import java.awt.geom.Line2D ;
 import java.awt.geom.Rectangle2D ;
 
 /**
@@ -22,8 +24,13 @@ import java.awt.geom.Rectangle2D ;
  * is moved by dragging and resized, in proportion, from any edge or corner.
  * Its place and size are kept relative to the panel, so they hold when the
  * panel is resized.
+ *
+ * <p>While the pointer is over it a bar shows at the top, with buttons to
+ * zoom, reset and close. The picture can be zoomed and moved about like the
+ * one on display; once it is zoomed in, a drag on it does that, and the
+ * window is moved by the bar.
  */
-class PictureInPicture extends PictureView {
+class PictureInPicture extends ZoomView {
 
     /**
      * Where the window is.
@@ -54,7 +61,19 @@ class PictureInPicture extends PictureView {
         }
     }
 
-    private static final int EDGE = 9, CLOSE = 22, SMALLEST = 110 ;
+    private static final int EDGE = 9, BUTTON = 24, BAR = 28, SMALLEST = 120 ;
+
+    private enum Button {
+        ZOOM_OUT( Glyph.ZOOM_OUT, "Zoom out" ), ZOOM_IN( Glyph.ZOOM_IN, "Zoom in" ), RESET( Glyph.RESET, "Reset view" ), CLOSE( Glyph.CLOSE, "Close" ) ;
+
+        final Glyph  glyph ;
+        final String label ;
+
+        Button( Glyph glyph, String label ) {
+            this.glyph = glyph ;
+            this.label = label ;
+        }
+    }
 
     private final Runnable onMoved, onClose ;
     private Place     place ;
@@ -65,10 +84,11 @@ class PictureInPicture extends PictureView {
 
     /**
      * @param onMoved called when the user has moved or resized it
+     * @param onLook  called when the user has zoomed or moved the picture in it
      * @param onClose called when its close button is pressed
      */
-    PictureInPicture( ImageStore store, Place place, Runnable onMoved, Runnable onClose ) {
-        super( store ) ;
+    PictureInPicture( ImageStore store, Place place, Runnable onMoved, Runnable onLook, Runnable onClose ) {
+        super( store, onLook, z -> {} ) ;
         this.place   = place ;
         this.onMoved = onMoved ;
         this.onClose = onClose ;
@@ -76,11 +96,13 @@ class PictureInPicture extends PictureView {
             @Override
             public void mousePressed( MouseEvent e ) {
                 if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 ) return ;
-                if( closeBox().contains( e.getPoint() ) ) {
-                    onClose.run() ;
+                Button b = button( e.getPoint() ) ;
+                if( b != null ) {
+                    press( b ) ;
                     return ;
                 }
-                setZone( e.getPoint() ) ;
+                setEdges( e.getPoint() ) ;
+                if( canPan() && pansFrom( e.getPoint() ) ) return ;       // the picture moves, not the window
                 from = onPanel( e ) ;
                 was  = getBounds() ;
             }
@@ -102,8 +124,11 @@ class PictureInPicture extends PictureView {
 
             @Override
             public void mouseMoved( MouseEvent e ) {
-                setZone( e.getPoint() ) ;
-                setCursor( Cursor.getPredefinedCursor( closeBox().contains( e.getPoint() ) ? Cursor.HAND_CURSOR : cursor() ) ) ;
+                setEdges( e.getPoint() ) ;
+                Button b = button( e.getPoint() ) ;
+                boolean hand = b != null || canPan() && pansFrom( e.getPoint() ) ;
+                setCursor( Cursor.getPredefinedCursor( hand ? Cursor.HAND_CURSOR : cursor() ) ) ;
+                setToolTipText( b == null ? null : b.label ) ;
             }
 
             @Override public void mouseEntered( MouseEvent e ) { hovered = true ;  repaint() ; }
@@ -117,11 +142,36 @@ class PictureInPicture extends PictureView {
         return place ;
     }
 
+    private void press( Button b ) {
+        switch( b ) {
+            case ZOOM_OUT -> zoom( -1 ) ;
+            case ZOOM_IN  -> zoom( 1 ) ;
+            case RESET    -> setLook( Look.WHOLE ) ;
+            case CLOSE    -> onClose.run() ;
+        }
+    }
+
+    /** The button under a point; null for none. */
+    private Button button( Point p ) {
+        for( Button b : Button.values() ) if( box( b ).contains( p ) ) return b ;
+        return null ;
+    }
+
+    private Rectangle box( Button b ) {
+        return new Rectangle( getWidth() - 4 - BUTTON * ( Button.values().length - b.ordinal() ), 2, BUTTON, BUTTON ) ;
+    }
+
+    /** Away from the bar and the edges, which are for the window. */
+    @Override
+    boolean pansFrom( Point p ) {
+        return p.y >= BAR && p.y < getHeight() - EDGE && p.x >= EDGE && p.x < getWidth() - EDGE ;
+    }
+
     private Point onPanel( MouseEvent e ) {
         return new Point( e.getX() + getX(), e.getY() + getY() ) ;
     }
 
-    private void setZone( Point p ) {
+    private void setEdges( Point p ) {
         zoneX = p.x < EDGE ? -1 : p.x >= getWidth()  - EDGE ? 1 : 0 ;
         zoneY = p.y < EDGE ? -1 : p.y >= getHeight() - EDGE ? 1 : 0 ;
     }
@@ -169,10 +219,6 @@ class PictureInPicture extends PictureView {
         return Math.max( min, Math.min( Math.max( min, max ), v ) ) ;
     }
 
-    private Rectangle closeBox() {
-        return new Rectangle( getWidth() - CLOSE - 5, 5, CLOSE, CLOSE ) ;
-    }
-
     @Override
     protected void paintComponent( Graphics g0 ) {
         super.paintComponent( g0 ) ;
@@ -186,13 +232,21 @@ class PictureInPicture extends PictureView {
         g.setColor( new Color( 0, 0, 0, 170 ) ) ;
         g.draw( new Rectangle2D.Double( 0.5, 0.5, getWidth() - 1, getHeight() - 1 ) ) ;
         if( hovered ) {
-            Rectangle c = closeBox() ;
-            g.setColor( new Color( 0, 0, 0, 170 ) ) ;
-            g.fillOval( c.x, c.y, c.width, c.height ) ;
-            g.setColor( Color.WHITE ) ;
-            g.setStroke( new BasicStroke( 1.6f ) ) ;
-            g.draw( new Line2D.Double( c.x + 7, c.y + 7, c.x + c.width - 7, c.y + c.height - 7 ) ) ;
-            g.draw( new Line2D.Double( c.x + c.width - 7, c.y + 7, c.x + 7, c.y + c.height - 7 ) ) ;
+            g.setColor( new Color( 0, 0, 0, 165 ) ) ;
+            g.fillRect( 0, 0, getWidth(), BAR ) ;
+            for( Button b : Button.values() ) {
+                boolean on = b == Button.CLOSE || ( b == Button.ZOOM_IN ? getLook().zoom() < MAX : getLook().zoom() > 1 ) ;
+                g.setComposite( AlphaComposite.SrcOver.derive( on ? 1f : 0.35f ) ) ;
+                Rectangle c = box( b ) ;
+                Icons.of( b.glyph, Color.WHITE ).paintIcon( this, g, c.x + 4, c.y + 4 ) ;
+            }
+            g.setComposite( AlphaComposite.SrcOver ) ;
+            if( getWidth() > 170 ) {
+                g.setRenderingHint( RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON ) ;
+                g.setFont( UIManager.getFont( "Label.font" ) ) ;
+                g.setColor( Color.WHITE ) ;
+                g.drawString( Math.round( getLook().zoom() * 100 ) + "%", 10, 19 ) ;
+            }
         }
         g.dispose() ;
     }

@@ -39,11 +39,16 @@ public final class Icons {
 
     /** The glyph at 16 px. */
     public static Icon of( Glyph g ) {
-        return new GlyphIcon( g, 16 ) ;
+        return new GlyphIcon( g, 16, null ) ;
+    }
+
+    /** The glyph at 16 px in a colour of its own, for use on a picture rather than a button. */
+    public static Icon of( Glyph g, Color ink ) {
+        return new GlyphIcon( g, 16, ink ) ;
     }
 
     public static Icon of( Glyph g, int size ) {
-        return new GlyphIcon( g, size ) ;
+        return new GlyphIcon( g, size, null ) ;
     }
 
     /** The action property that keeps the glyph {@link #withIcon} gave it. */
@@ -152,10 +157,12 @@ public final class Icons {
     private static final class GlyphIcon implements Icon {
         private final Glyph glyph ;
         private final int   size ;
+        private final Color own ;       // null for the theme's
 
-        GlyphIcon( Glyph glyph, int size ) {
+        GlyphIcon( Glyph glyph, int size, Color own ) {
             this.glyph = glyph ;
             this.size  = size ;
+            this.own   = own ;
         }
 
         @Override public int getIconWidth()  { return size ; }
@@ -171,6 +178,7 @@ public final class Icons {
                 g.scale( size / 16.0, size / 16.0 ) ;
                 boolean enabled = c == null || c.isEnabled() ;
                 Color ink = UIManager.getColor( enabled ? "Button.foreground" : "Button.disabledText" ) ;
+                if( own != null ) ink = own ;
                 if( ink == null ) ink = enabled ? Color.DARK_GRAY : Color.GRAY ;
                 Color paper = UIManager.getColor( "Button.background" ) ;
                 if( paper == null ) paper = Color.WHITE ;
