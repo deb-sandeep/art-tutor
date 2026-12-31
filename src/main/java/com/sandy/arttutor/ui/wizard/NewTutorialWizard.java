@@ -27,6 +27,7 @@ import java.io.File ;
 import java.io.IOException ;
 import java.util.List ;
 import java.util.function.Consumer ;
+import java.util.prefs.Preferences ;
 
 /**
  * Makes a tutorial from a YouTube video in five steps: the link, the
@@ -35,6 +36,8 @@ import java.util.function.Consumer ;
  * closed at any point and carried on later from the tutorial list.
  */
 public class NewTutorialWizard extends JDialog implements WizardStep.Wizard {
+
+    static final Preferences PREFS = Preferences.userNodeForPackage( NewTutorialWizard.class ) ;
 
     private final Workspace      workspace ;
     private final Runnable       onListChanged ;
@@ -110,9 +113,16 @@ public class NewTutorialWizard extends JDialog implements WizardStep.Wizard {
             }
         } ) ;
         Rectangle screen = owner == null ? new Rectangle( 0, 0, 1440, 900 ) : owner.getGraphicsConfiguration().getBounds() ;
-        setSize( Math.min( 1360, screen.width - 60 ), Math.min( 860, screen.height - 100 ) ) ;
+        setSize( Math.min( PREFS.getInt( "width", 1360 ), screen.width - 60 ), Math.min( PREFS.getInt( "height", 860 ), screen.height - 100 ) ) ;
         setMinimumSize( new Dimension( 900, 600 ) ) ;
         setLocationRelativeTo( owner ) ;
+        addComponentListener( new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized( java.awt.event.ComponentEvent e ) {
+                PREFS.putInt( "width", getWidth() ) ;
+                PREFS.putInt( "height", getHeight() ) ;
+            }
+        } ) ;
         go( draft == null ? 0 : Math.max( 1, Math.min( steps.size() - 1, draft.step() ) ) ) ;
     }
 

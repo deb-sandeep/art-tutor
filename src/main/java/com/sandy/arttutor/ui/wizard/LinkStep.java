@@ -150,7 +150,9 @@ class LinkStep implements WizardStep {
             wizard.idle( "Could not make the folder " + f ) ;
             return ;
         }
-        wizard.setDraft( new Draft( f, title.getText().trim(), new Source( info.url(), info.channel(), null, info.duration() ) ) ) ;
+        Draft d = new Draft( f, title.getText().trim(), new Source( info.url(), info.channel(), null, info.duration() ) ) ;
+        d.setInterval( NewTutorialWizard.PREFS.getInt( "interval", (int) Draft.DEFAULT_INTERVAL ) ) ;
+        wizard.setDraft( d ) ;
         proceed.run() ;
     }
 }

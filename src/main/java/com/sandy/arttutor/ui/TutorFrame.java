@@ -8,6 +8,7 @@ import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.ui.TutorActions.Id ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.Prefs ;
+import com.sandy.arttutor.ui.common.UserSplit ;
 import com.sandy.arttutor.ui.display.DisplayPanel ;
 import com.sandy.arttutor.ui.library.LibraryPanel ;
 import com.sandy.arttutor.ui.paintings.PaintingsPanel ;
@@ -23,6 +24,7 @@ import javax.swing.JOptionPane ;
 import javax.swing.JPanel ;
 import javax.swing.JSplitPane ;
 import javax.swing.SwingUtilities ;
+import javax.swing.Timer ;
 import java.awt.BorderLayout ;
 import java.awt.Desktop ;
 import java.awt.Dimension ;
@@ -59,7 +61,8 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     private static final String PREF_WORKSPACE = "workspace", PREF_TUTORIAL = "tutorial",
             PREF_LIBRARY_WIDTH = "libraryWidth", PREF_PAINTINGS = "paintingsFraction",
             PREF_SHOW_LIBRARY = "showLibrary", PREF_SHOW_PAINTINGS = "showPaintings",
-            PREF_BOUNDS = "bounds", PREF_MAXIMIZED = "maximized" ;
+            PREF_BOUNDS = "bounds", PREF_MAXIMIZED = "maximized",
+            PREF_DISPLAY_ONLY = "displayOnly", PREF_SPEED = "secondsPerPicture", PREF_STAGES = "stages" ;
 
     private final Preferences    prefs = Preferences.userNodeForPackage( TutorFrame.class ) ;
     private final TutorModel     model ;
@@ -72,12 +75,12 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
 
     private boolean showLibrary   = prefs.getBoolean( PREF_SHOW_LIBRARY, true ) ;
     private boolean showPaintings = prefs.getBoolean( PREF_SHOW_PAINTINGS, true ) ;
-    private boolean maximized ;
+    private boolean maximized     = prefs.getBoolean( PREF_DISPLAY_ONLY, false ) ;
     private int     libraryWidth      = Math.max( 140, prefs.getInt( PREF_LIBRARY_WIDTH, 250 ) ) ;
     private double  paintingsFraction = Math.max( 0.08, Math.min( 0.8, prefs.getDouble( PREF_PAINTINGS, 0.32 ) ) ) ;
     private JSplitPane outer ;   // tutorials | the rest; null while one side is hidden
     private JSplitPane inner ;   // paintings | display
-    private boolean    sizing ;
+    private final Timer saveSoon = new Timer( 400, e -> savePreferences() ) ;
 
     public TutorFrame( TutorModel model, ThemeManager themes ) {
         super( APP_NAME ) ;
@@ -87,6 +90,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         library   = new LibraryPanel( model, actions, this::choose ) ;
         paintings = new PaintingsPanel( model, pictures ) ;
         display   = new DisplayPanel( model, actions, pictures ) ;
+        model.setSecondsPerPicture( prefs.getDouble( PREF_SPEED, model.getSecondsPerPicture() ) ) ;
         new Player( model ) ;
         PlayerKeys.install( this, actions ) ;
 
@@ -106,7 +110,16 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
                 setTitle( o.entry() == null ? APP_NAME : o.entry().title() + " — " + APP_NAME ) ;
                 display.requestFocusInWindow() ;
             }
+            saveSoon.restart() ;
         } ) ;
+        // Saved shortly after every change, not only on exit, so that nothing is lost if the app is stopped
+        saveSoon.setRepeats( false ) ;
+        ComponentAdapter moved = new ComponentAdapter() {
+            @Override public void componentMoved( ComponentEvent e )   { saveSoon.restart() ; }
+            @Override public void componentResized( ComponentEvent e ) { saveSoon.restart() ; }
+        } ;
+        addComponentListener( moved ) ;
+        addWindowStateListener( e -> saveSoon.restart() ) ;
         display.setFocusable( true ) ;
         setDefaultCloseOperation( DO_NOTHING_ON_CLOSE ) ;
         addWindowListener( new WindowAdapter() {
@@ -157,9 +170,19 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         if( ws != null && new File( ws ).isDirectory() ) setWorkspace( new File( ws ) ) ;
         Entry e = last == null ? null : Workspace.entry( new File( last ) ) ;
         if( e != null && e.state() == State.READY && ( folder != null && last.equals( folder.getPath() ) || model.find( e.folder() ).isPresent() ) ) {
-            model.open( e ) ;
+            open( e ) ;
         }
-        else model.getTutorials().stream().filter( t -> t.state() == State.READY ).findFirst().ifPresent( model::open ) ;
+        else model.getTutorials().stream().filter( t -> t.state() == State.READY ).findFirst().ifPresent( this::open ) ;
+    }
+
+    /** Opens a tutorial at the stage it was last left at. */
+    private void open( Entry e ) {
+        model.open( e, prefs.node( PREF_STAGES ).getInt( stageKey( e.folder() ), 0 ) ) ;
+    }
+
+    /** Preference keys are limited in length, and paths aren't. */
+    private static String stageKey( File folder ) {
+        return Integer.toHexString( folder.getPath().hashCode() ) ;
     }
 
     private void setWorkspace( File root ) {
@@ -170,7 +193,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     /** Opens an entry, carries on with an unfinished one, or says what is wrong with it. */
     private void choose( Entry e ) {
         switch( e.state() ) {
-            case READY      -> { if( model.getOpen() == null || !model.getOpen().folder().equals( e.folder() ) ) model.open( e ) ; }
+            case READY      -> { if( model.getOpen() == null || !model.getOpen().folder().equals( e.folder() ) ) open( e ) ; }
             case UNFINISHED -> showWizard( e.folder() ) ;
             case BROKEN     -> JOptionPane.showMessageDialog( this, e.problem(), e.title(), JOptionPane.WARNING_MESSAGE ) ;
         }
@@ -247,9 +270,9 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         }
     }
 
-    @Override public void toggleLibrary()   { rememberSizes() ; if( maximized ) maximized = false ; else showLibrary   = !showLibrary ;   arrange() ; }
-    @Override public void togglePaintings() { rememberSizes() ; if( maximized ) maximized = false ; else showPaintings = !showPaintings ; arrange() ; }
-    @Override public void toggleMaximized() { rememberSizes() ; maximized = !maximized ; arrange() ; }
+    @Override public void toggleLibrary()   { if( maximized ) maximized = false ; else showLibrary   = !showLibrary ;   arrange() ; }
+    @Override public void togglePaintings() { if( maximized ) maximized = false ; else showPaintings = !showPaintings ; arrange() ; }
+    @Override public void toggleMaximized() { maximized = !maximized ; arrange() ; }
 
     @Override
     public void toggleGrid() {
@@ -261,17 +284,27 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     @Override
     public void requestExit() {
         if( wizard != null && wizard.isDisplayable() && !wizard.requestClose() ) return ;
-        rememberSizes() ;
+        savePreferences() ;
+        dispose() ;
+        System.exit( 0 ) ;
+    }
+
+    private void savePreferences() {
+        saveSoon.stop() ;
         prefs.putInt( PREF_LIBRARY_WIDTH, libraryWidth ) ;
         prefs.putDouble( PREF_PAINTINGS, paintingsFraction ) ;
         prefs.putBoolean( PREF_SHOW_LIBRARY, showLibrary ) ;
         prefs.putBoolean( PREF_SHOW_PAINTINGS, showPaintings ) ;
+        prefs.putBoolean( PREF_DISPLAY_ONLY, maximized ) ;
+        prefs.putDouble( PREF_SPEED, model.getSecondsPerPicture() ) ;
         boolean max = ( getExtendedState() & MAXIMIZED_BOTH ) == MAXIMIZED_BOTH ;
         prefs.putBoolean( PREF_MAXIMIZED, max ) ;
         if( !max ) prefs.put( PREF_BOUNDS, getX() + "," + getY() + "," + getWidth() + "," + getHeight() ) ;
-        if( model.getOpen() != null ) prefs.put( PREF_TUTORIAL, model.getOpen().folder().getPath() ) ;
-        dispose() ;
-        System.exit( 0 ) ;
+        if( model.getOpen() != null ) {
+            prefs.put( PREF_TUTORIAL, model.getOpen().folder().getPath() ) ;
+            prefs.node( PREF_STAGES ).putInt( stageKey( model.getOpen().folder() ), model.getStage() ) ;
+        }
+        Prefs.flush( prefs ) ;
     }
 
     @Override
@@ -285,9 +318,9 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     /** Builds the split panes from the panels that are showing, so that a hidden one leaves no gap. */
     private void arrange() {
         boolean lib = showLibrary && !maximized, pic = showPaintings && !maximized ;
-        inner = pic ? split( paintings, display ) : null ;
+        inner = pic ? new UserSplit( paintings, display, this::rememberSizes ) : null ;
         JComponent right = inner != null ? inner : display ;
-        outer = lib ? split( library, right ) : null ;
+        outer = lib ? new UserSplit( library, right, this::rememberSizes ) : null ;
         body.removeAll() ;
         body.add( outer != null ? outer : right, BorderLayout.CENTER ) ;
         body.revalidate() ;
@@ -295,41 +328,29 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         actions.get( Id.LIBRARY )  .putValue( Action.SELECTED_KEY, lib ) ;
         actions.get( Id.PAINTINGS ).putValue( Action.SELECTED_KEY, pic ) ;
         actions.showMaximized( maximized ) ;
-        SwingUtilities.invokeLater( this::applySizes ) ;
+        applySizes() ;
+        saveSoon.restart() ;
     }
 
     /** Puts the remembered sizes on the splits; the paintings keep their share when the window is resized. */
     private void applySizes() {
-        sizing = true ;
-        try {
-            body.validate() ;
-            if( outer != null ) {
-                outer.setDividerLocation( Math.min( libraryWidth, Math.max( 140, outer.getWidth() / 3 ) ) ) ;
-                outer.validate() ;
-            }
-            if( inner != null ) {
-                inner.setDividerLocation( (int) ( inner.getWidth() * paintingsFraction ) ) ;
-                inner.validate() ;
-            }
+        if( body.getWidth() == 0 ) return ;        // not on screen yet; sized once it is
+        body.validate() ;
+        if( outer != null ) {
+            outer.setDividerLocation( Math.min( libraryWidth, Math.max( 140, outer.getWidth() / 3 ) ) ) ;
+            outer.validate() ;
         }
-        finally {
-            sizing = false ;
+        if( inner != null ) {
+            inner.setDividerLocation( (int) Math.round( inner.getWidth() * paintingsFraction ) ) ;
+            inner.validate() ;
         }
     }
 
+    /** The user dragged a divider: that is how wide the panels are to be from now on. */
     private void rememberSizes() {
         if( outer != null && outer.getWidth() > 0 ) libraryWidth = outer.getDividerLocation() ;
         if( inner != null && inner.getWidth() > 0 ) paintingsFraction = inner.getDividerLocation() / (double) inner.getWidth() ;
-    }
-
-    private JSplitPane split( JComponent a, JComponent b ) {
-        JSplitPane sp = new JSplitPane( JSplitPane.HORIZONTAL_SPLIT, true, a, b ) ;
-        sp.setBorder( null ) ;
-        sp.setDividerSize( 8 ) ;
-        sp.addPropertyChangeListener( JSplitPane.DIVIDER_LOCATION_PROPERTY, e -> {
-            if( !sizing && sp.isShowing() && ( sp == inner || sp == outer ) ) rememberSizes() ;
-        } ) ;
-        return sp ;
+        saveSoon.restart() ;
     }
 
     private static Rectangle parse( String s ) {

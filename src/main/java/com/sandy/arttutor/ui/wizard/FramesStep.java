@@ -10,6 +10,7 @@ import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.LatestTask ;
 import com.sandy.arttutor.ui.common.PictureView ;
+import com.sandy.arttutor.ui.common.UserSplit ;
 import com.sandy.arttutor.ui.theme.UiKeys ;
 
 import javax.swing.AbstractAction ;
@@ -24,7 +25,6 @@ import javax.swing.JLabel ;
 import javax.swing.JList ;
 import javax.swing.JPanel ;
 import javax.swing.JScrollPane ;
-import javax.swing.JSplitPane ;
 import javax.swing.JToggleButton ;
 import javax.swing.KeyStroke ;
 import javax.swing.ListCellRenderer ;
@@ -122,10 +122,10 @@ class FramesStep implements WizardStep {
         right.add( preview, BorderLayout.CENTER ) ;
         right.add( south, BorderLayout.SOUTH ) ;
 
-        JSplitPane split = new JSplitPane( JSplitPane.HORIZONTAL_SPLIT, true, left, right ) ;
+        UserSplit[] made = { null } ;
+        UserSplit split = made[0] = new UserSplit( left, right, () -> NewTutorialWizard.PREFS.putInt( "framesWidth", made[0].getDividerLocation() ) ) ;
         split.setResizeWeight( 0.55 ) ;
-        split.setDividerLocation( 4 * CELL_W + 20 ) ;
-        split.setBorder( null ) ;
+        split.setDividerLocation( NewTutorialWizard.PREFS.getInt( "framesWidth", 4 * CELL_W + 20 ) ) ;
         page.add( split, BorderLayout.CENTER ) ;
         page.setBorder( BorderFactory.createEmptyBorder( 0, 12, 0, 12 ) ) ;
     }

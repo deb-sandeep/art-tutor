@@ -68,9 +68,14 @@ public final class TutorModel {
 
     /** @param e a READY entry, from the workspace or not; or null for none */
     public void open( Entry e ) {
+        open( e, 0 ) ;
+    }
+
+    /** Opens a tutorial at a stage (the nearest there is), to carry on where the user was. */
+    public void open( Entry e, int atStage ) {
         if( e != null && e.state() != State.READY ) throw new IllegalArgumentException( e.title() + " can't be opened" ) ;
         open    = e ;
-        stage   = 0 ;
+        stage   = Math.max( 0, Math.min( lastStage(), atStage ) ) ;
         shown   = Shown.STAGE ;
         setPlaying( false ) ;
         fire( new TutorEvent.TutorialOpened( e ) ) ;
@@ -165,6 +170,15 @@ public final class TutorModel {
 
     public double getSecondsPerPicture() {
         return SPEEDS.get( speed ) ;
+    }
+
+    /** Sets the speed nearest to this. */
+    public void setSecondsPerPicture( double s ) {
+        int best = 0 ;
+        for( int i = 1; i < SPEEDS.size(); i++ ) {
+            if( Math.abs( SPEEDS.get( i ) - s ) < Math.abs( SPEEDS.get( best ) - s ) ) best = i ;
+        }
+        setSpeed( best ) ;
     }
 
     public void slower() { setSpeed( speed - 1 ) ; }

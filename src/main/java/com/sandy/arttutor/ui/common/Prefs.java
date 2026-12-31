@@ -8,6 +8,16 @@ public final class Prefs {
 
     private Prefs() {}
 
+    /** Writes the preferences to disk now, rather than when Java gets round to it. */
+    public static void flush( Preferences prefs ) {
+        try {
+            prefs.flush() ;
+        }
+        catch( java.util.prefs.BackingStoreException ignored ) {
+            // they are still written on exit
+        }
+    }
+
     /** The enum constant with this name; the fallback for null or a name that isn't one (e.g. from an older version). */
     public static <E extends Enum<E>> E parseEnum( Class<E> type, String name, E fallback ) {
         if( name == null ) return fallback ;

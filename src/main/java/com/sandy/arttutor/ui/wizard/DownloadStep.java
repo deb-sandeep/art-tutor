@@ -138,6 +138,7 @@ class DownloadStep implements WizardStep {
         }, s -> {
             d.setSource( s ) ;
             if( d.interval() != seconds ) d.rescanned( seconds ) ;
+            NewTutorialWizard.PREFS.putInt( "interval", seconds ) ;     // for the next tutorial too
             wizard.idle( null ) ;
             showState() ;
         }, e -> {
