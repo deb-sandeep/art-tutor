@@ -28,7 +28,7 @@ import java.util.Map ;
 public final class TutorActions {
 
     public enum Id {
-        NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, EXIT,
+        NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, FREE_SPACE, EXIT,
         THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID, PIP, PIN_DISPLAYED,
         ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
         PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL,
@@ -41,6 +41,7 @@ public final class TutorActions {
         void openWorkspace() ;
         void openTutorialFolder() ;
         void reveal() ;
+        void freeSpace() ;
         void togglePane( Panes.Pane p ) ;
         void toggleMaximized() ;
         void showAllPanes() ;
@@ -67,6 +68,7 @@ public final class TutorActions {
         define( Id.OPEN_TUTORIAL,  "Open tutorial folder…",  key( KeyEvent.VK_O, MENU ),         host::openTutorialFolder, "Open one tutorial, wherever it is" ) ;
         define( Id.REFRESH,        "Refresh list",           key( KeyEvent.VK_R, MENU ),         model::refresh, "Look at the workspace's folders again" ) ;
         define( Id.REVEAL,         "Show in Finder",         null,                               host::reveal, "Show the open tutorial's folder" ) ;
+        define( Id.FREE_SPACE,     "Free up space…",         null,                               host::freeSpace, "Move the open tutorial's archive, uncropped frames or video to the Trash" ) ;
         define( Id.EXIT,           "Exit",                   key( KeyEvent.VK_Q, MENU ),         host::requestExit, null ) ;
 
         define( Id.THEME_LIGHT, "Light", null, () -> themes.setTheme( Theme.LIGHT ), null ) ;
@@ -140,6 +142,7 @@ public final class TutorActions {
         get( Id.SLOWER )  .setEnabled( model.canSlow() ) ;
         get( Id.FASTER )  .setEnabled( model.canSpeed() ) ;
         get( Id.REVEAL )  .setEnabled( open ) ;
+        get( Id.FREE_SPACE )  .setEnabled( open ) ;
         get( Id.PIN_DISPLAYED ).setEnabled( open ) ;
         get( Id.PIP ).setEnabled( open ) ;
         get( Id.FOCUS_ZONE ).setEnabled( open ) ;

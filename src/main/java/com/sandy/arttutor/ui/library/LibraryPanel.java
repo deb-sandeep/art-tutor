@@ -19,6 +19,7 @@ import javax.swing.JButton ;
 import javax.swing.JLabel ;
 import javax.swing.JList ;
 import javax.swing.JPanel ;
+import javax.swing.JPopupMenu ;
 import javax.swing.JScrollPane ;
 import javax.swing.ListCellRenderer ;
 import javax.swing.ListSelectionModel ;
@@ -40,8 +41,11 @@ public class LibraryPanel extends SectionPanel {
     private final ImageStore              thumbs = new ImageStore( THUMB * 2, 200 ) ;
     private final TutorModel              model ;
 
-    /** @param onChoose takes the entry clicked, whatever its state */
-    public LibraryPanel( TutorModel model, TutorActions actions, Consumer<Entry> onChoose ) {
+    /**
+     * @param onChoose    takes the entry clicked, whatever its state
+     * @param onFreeSpace takes a finished tutorial to be made smaller
+     */
+    public LibraryPanel( TutorModel model, TutorActions actions, Consumer<Entry> onChoose, Consumer<Entry> onFreeSpace ) {
         super( "Tutorials" ) ;
         this.model = model ;
         addHeaderControl( Icons.iconOnly( new JButton( actions.get( Id.NEW_TUTORIAL ) ), Icons.Glyph.NEW_FILE ) ) ;
@@ -53,7 +57,15 @@ public class LibraryPanel extends SectionPanel {
             @Override
             public void mousePressed( MouseEvent e ) {
                 int i = list.locationToIndex( e.getPoint() ) ;
-                if( i >= 0 && list.getCellBounds( i, i ).contains( e.getPoint() ) ) onChoose.accept( rows.get( i ) ) ;
+                boolean on = i >= 0 && list.getCellBounds( i, i ).contains( e.getPoint() ) ;
+                if( on && ( e.isPopupTrigger() || e.getButton() == MouseEvent.BUTTON3 ) ) {
+                    Entry t = rows.get( i ) ;
+                    JPopupMenu m = new JPopupMenu() ;
+                    m.add( "Free up space…" ).addActionListener( x -> onFreeSpace.accept( t ) ) ;
+                    m.getComponent( 0 ).setEnabled( t.state() == State.READY ) ;
+                    m.show( list, e.getX(), e.getY() ) ;
+                }
+                else if( on ) onChoose.accept( rows.get( i ) ) ;
                 showSelection() ;                 // an entry that didn't open isn't left looking open
             }
         } ) ;

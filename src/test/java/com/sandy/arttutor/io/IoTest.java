@@ -103,4 +103,26 @@ public class IoTest {
         assertEquals( "", Workspace.slug( "…" ) ) ;
         assertTrue( Workspace.slug( "very long words ".repeat( 9 ) ).length() <= 48 ) ;
     }
+
+    @Test
+    public void extrasCanGoAndTheTutorialStays() throws IOException {
+        File f = tmp.newFolder( "barn" ) ;
+        Tutorial t = new Tutorial( "Barn", new Tutorial.Source( "https://x.y", "Me", "source/a.mp4", 60 ), null, null,
+                java.util.List.of( new Picture( "frames/1.png", 1, null ), new Picture( "frames-original/2.png", 2, null ) ) ) ;
+        TutorialFile.write( f, t ) ;
+        for( String n : new String[]{ "archive/old/x.txt", "source/a.mp4", "frames/1.png", "frames-original/2.png" } ) {
+            File x = new File( f, n ) ;
+            x.getParentFile().mkdirs() ;
+            java.nio.file.Files.write( x.toPath(), new byte[500] ) ;
+        }
+        var l = Extras.of( Workspace.entry( f ) ) ;
+        assertEquals( "not the folder a picture is in", java.util.List.of( Extras.Kind.ARCHIVE, Extras.Kind.VIDEO ), l.stream().map( Extras.Extra::kind ).toList() ) ;
+        assertEquals( 500, l.get( 0 ).bytes() ) ;
+        assertThrows( IOException.class, () -> Extras.remove( Workspace.entry( f ), l.get( 1 ), x -> false ) ) ;
+        assertEquals( "source/a.mp4", TutorialFile.read( f ).source().video() ) ;
+        Extras.remove( Workspace.entry( f ), l.get( 1 ), x -> x.renameTo( new File( tmp.getRoot(), "trash" ) ) ) ;
+        assertNull( TutorialFile.read( f ).source().video() ) ;
+        assertEquals( "https://x.y", TutorialFile.read( f ).source().url() ) ;
+        assertEquals( 2, TutorialFile.read( f ).stages().size() ) ;
+    }
 }

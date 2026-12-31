@@ -67,6 +67,11 @@ picture-in-picture, and the stage each tutorial was left at.
 The wizard can be closed at any point. An unfinished tutorial stays in the
 list; click it to carry on.
 
+## Saving space
+
+**File › Free up space…**, or a right-click on a tutorial, moves its archive,
+uncropped frames or video to the Trash. The tutorial looks the same without them.
+
 ## Files
 
     <workspace>/tutorials/<name>/

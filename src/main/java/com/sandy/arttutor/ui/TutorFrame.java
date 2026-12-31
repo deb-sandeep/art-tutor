@@ -10,6 +10,7 @@ import com.sandy.arttutor.ui.TutorActions.Id ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.Prefs ;
 import com.sandy.arttutor.ui.display.DisplayPanel ;
+import com.sandy.arttutor.ui.library.FreeSpace ;
 import com.sandy.arttutor.ui.library.LibraryPanel ;
 import com.sandy.arttutor.ui.paintings.PaintingsPanel ;
 import com.sandy.arttutor.ui.theme.ThemeManager ;
@@ -72,7 +73,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         this.model = model ;
         actions = new TutorActions( model, themes, this ) ;
         ImageStore pictures = new ImageStore( 0, 24 ) ;
-        LibraryPanel   library   = new LibraryPanel( model, actions, this::choose ) ;
+        LibraryPanel   library   = new LibraryPanel( model, actions, this::choose, this::freeSpace ) ;
         PaintingsPanel paintings = new PaintingsPanel( model, pictures ) ;
         display = new DisplayPanel( model, actions, pictures ) ;
         display.setFocusable( true ) ;
@@ -242,6 +243,15 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         catch( IOException | UnsupportedOperationException | IllegalArgumentException e ) {
             JOptionPane.showMessageDialog( this, "Could not open the folder: " + e.getMessage(), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
         }
+    }
+
+    @Override
+    public void freeSpace() {
+        if( model.getOpen() != null ) freeSpace( model.getOpen() ) ;
+    }
+
+    private void freeSpace( Entry e ) {
+        if( FreeSpace.ask( this, e ) ) model.refresh() ;
     }
 
     @Override public void togglePane( Panes.Pane p ) { panes.toggle( p ) ; }

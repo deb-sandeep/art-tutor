@@ -13,7 +13,7 @@ class TutorMenuBar extends JMenuBar {
 
     TutorMenuBar( TutorActions actions ) {
         JMenu file = menu( actions, "File", Id.NEW_TUTORIAL, null, Id.OPEN_WORKSPACE, Id.OPEN_TUTORIAL, Id.REFRESH, null,
-                           Id.REVEAL, null, Id.EXIT ) ;
+                           Id.REVEAL, Id.FREE_SPACE, null, Id.EXIT ) ;
         JMenu view = new JMenu( "View" ) ;
         JMenu theme = new JMenu( "Theme" ) ;
         ButtonGroup g = new ButtonGroup() ;
