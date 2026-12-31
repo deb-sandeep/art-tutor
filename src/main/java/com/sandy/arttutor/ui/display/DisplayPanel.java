@@ -369,6 +369,11 @@ public class DisplayPanel extends SectionPanel {
         frames.add( controls, upright ? BorderLayout.SOUTH : BorderLayout.WEST ) ;
         frames.setMinimumSize( upright ? new Dimension( FilmStrip.MIN_WIDTH, 100 ) : new Dimension( 300, FilmStrip.MIN_HEIGHT ) ) ;
         strip.setUpright( upright ) ;
+        actions.setUpright( upright ) ;
+        toFirst   .setIcon( Icons.of( upright ? Glyph.FIRST_UP    : Glyph.FIRST ) ) ;
+        toPrevious.setIcon( Icons.of( upright ? Glyph.PREVIOUS_UP : Glyph.PREVIOUS ) ) ;
+        toNext    .setIcon( Icons.of( upright ? Glyph.NEXT_DOWN   : Glyph.NEXT ) ) ;
+        toLast    .setIcon( Icons.of( upright ? Glyph.LAST_DOWN   : Glyph.LAST ) ) ;
         split.setLeftComponent( null ) ;
         split.setRightComponent( null ) ;
         split.setOrientation( upright ? UserSplit.HORIZONTAL_SPLIT : UserSplit.VERTICAL_SPLIT ) ;
@@ -391,6 +396,8 @@ public class DisplayPanel extends SectionPanel {
         split.validate() ;
     }
 
+    private JButton toFirst, toPrevious, toNext, toLast ;       // these point the way the frames run
+
     private void saveStripSize() {
         if( framesPlace.isUpright() ) stripWidth  = frames.getWidth() ;
         else                          stripHeight = frames.getHeight() ;
@@ -402,15 +409,15 @@ public class DisplayPanel extends SectionPanel {
     /** The player's controls, in two rows to fit under the thumbnails. */
     private JPanel transport( TutorActions actions ) {
         JPanel keys = new JPanel( new FlowLayout( FlowLayout.CENTER, 2, 4 ) ) ;
-        keys.add( button( actions, Id.FIRST,    Glyph.FIRST ) ) ;
-        keys.add( button( actions, Id.PREVIOUS, Glyph.PREVIOUS ) ) ;
+        keys.add( toFirst    = button( actions, Id.FIRST,    Glyph.FIRST ) ) ;
+        keys.add( toPrevious = button( actions, Id.PREVIOUS, Glyph.PREVIOUS ) ) ;
         JButton play = new JButton( actions.get( Id.PLAY ) ) ;      // its icon changes with the action's
         play.setHideActionText( true ) ;
         play.setFocusable( false ) ;
         play.setPreferredSize( new Dimension( 44, play.getPreferredSize().height + 4 ) ) ;
         keys.add( play ) ;
-        keys.add( button( actions, Id.NEXT, Glyph.NEXT ) ) ;
-        keys.add( button( actions, Id.LAST, Glyph.LAST ) ) ;
+        keys.add( toNext = button( actions, Id.NEXT, Glyph.NEXT ) ) ;
+        keys.add( toLast = button( actions, Id.LAST, Glyph.LAST ) ) ;
         JPanel gap = new JPanel( new FlowLayout( FlowLayout.CENTER, 2, 0 ) ) ;
         gap.add( button( actions, Id.FASTER, Glyph.MINUS ) ) ;
         speed.setHorizontalAlignment( JLabel.CENTER ) ;

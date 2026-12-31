@@ -163,6 +163,38 @@ public class TutorFrameTest {
         assertEquals( width, strip.getWidth(), 3 ) ;
     }
 
+    /** The arrow keys go the way the frames run; up and down change the speed only beside a row. */
+    @Test
+    public void arrowsFollowTheFrames() throws Exception {
+        for( FramesPlace p : FramesPlace.values() ) {
+            run( () -> frame.placeFrames( p ) ) ;
+            run( () -> model.showStage( 1 ) ) ;
+            boolean column = p == FramesPlace.LEFT || p == FramesPlace.RIGHT ;
+            double speed = model.getSecondsPerPicture() ;
+            key( java.awt.event.KeyEvent.VK_DOWN ) ;
+            assertEquals( p + " down", column ? 2 : 1, model.getStage() ) ;
+            assertEquals( p + " speed", column, speed == model.getSecondsPerPicture() ) ;
+            key( java.awt.event.KeyEvent.VK_UP ) ;
+            assertEquals( p + " up", 1, model.getStage() ) ;
+            assertEquals( speed, model.getSecondsPerPicture(), 0 ) ;
+            key( java.awt.event.KeyEvent.VK_LEFT ) ;
+            assertEquals( p + " left", 0, model.getStage() ) ;
+            key( java.awt.event.KeyEvent.VK_RIGHT ) ;
+            assertEquals( p + " right", 1, model.getStage() ) ;
+            key( java.awt.event.KeyEvent.VK_CLOSE_BRACKET ) ;
+            assertTrue( p + " slower", model.getSecondsPerPicture() > speed ) ;
+            key( java.awt.event.KeyEvent.VK_OPEN_BRACKET ) ;
+            assertEquals( speed, model.getSecondsPerPicture(), 0 ) ;
+        }
+    }
+
+    private void key( int code ) throws Exception {
+        java.lang.reflect.Field f = TutorFrame.class.getDeclaredField( "actions" ) ;
+        f.setAccessible( true ) ;
+        TutorActions a = (TutorActions) f.get( frame ) ;
+        run( () -> assertTrue( PlayerKeys.press( new java.awt.event.KeyEvent( frame, java.awt.event.KeyEvent.KEY_PRESSED, 0, 0, code, java.awt.event.KeyEvent.CHAR_UNDEFINED ), a ) ) ) ;
+    }
+
     /** Every pane's own buttons, pressed as a user would. */
     @Test
     public void headerButtons() throws Exception {

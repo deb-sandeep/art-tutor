@@ -31,7 +31,7 @@ public final class Icons {
     public enum Glyph {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
         CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
-        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, MINUS, PLUS, REFERENCE, FINAL, PICTURE_IN_PICTURE, ADD_PICTURE, WINDOWS,
+        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, PREVIOUS_UP, NEXT_DOWN, FIRST_UP, LAST_DOWN, MINUS, PLUS, REFERENCE, FINAL, PICTURE_IN_PICTURE, ADD_PICTURE, WINDOWS,
         BOOKMARK, BOOKMARKS_ONLY, HIDE, TRASH, TOOLBAR, FRAMES_PLACE, NEXT_FRAME,
         ZOOM_IN, ZOOM_OUT, PAN
     }
@@ -321,6 +321,20 @@ public final class Icons {
             case LAST:
                 g.draw( new Line2D.Double( 13, 3, 13, 13 ) ) ;
                 fillShape( g, 3, 3, 10.5, 8, 3, 13 ) ;
+                break ;
+            case PREVIOUS_UP:
+                polyline( g, 3, 10.5, 8, 5.5, 13, 10.5 ) ;
+                break ;
+            case NEXT_DOWN:
+                polyline( g, 3, 5.5, 8, 10.5, 13, 5.5 ) ;
+                break ;
+            case FIRST_UP:
+                g.draw( new Line2D.Double( 3, 3, 13, 3 ) ) ;
+                fillShape( g, 3, 13, 8, 5.5, 13, 13 ) ;
+                break ;
+            case LAST_DOWN:
+                g.draw( new Line2D.Double( 3, 13, 13, 13 ) ) ;
+                fillShape( g, 3, 3, 8, 10.5, 13, 3 ) ;
                 break ;
             case MINUS:
                 g.draw( new Line2D.Double( 3.5, 8, 12.5, 8 ) ) ;

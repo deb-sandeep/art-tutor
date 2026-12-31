@@ -27,7 +27,11 @@ final class PlayerKeys {
             entry( KeyEvent.VK_MINUS, Id.ZOOM_OUT ), entry( KeyEvent.VK_SUBTRACT, Id.ZOOM_OUT ), entry( KeyEvent.VK_0, Id.RESET_VIEW ),
             entry( KeyEvent.VK_Z, Id.FOCUS_ZONE ), entry( KeyEvent.VK_B, Id.BOOKMARK ),
             entry( KeyEvent.VK_DELETE, Id.DELETE_STAGE ), entry( KeyEvent.VK_BACK_SPACE, Id.DELETE_STAGE ),
-            entry( KeyEvent.VK_V, Id.PLAY_VIDEO ) ) ;
+            entry( KeyEvent.VK_V, Id.PLAY_VIDEO ),
+            entry( KeyEvent.VK_OPEN_BRACKET, Id.FASTER ), entry( KeyEvent.VK_CLOSE_BRACKET, Id.SLOWER ) ) ;
+
+    /** While the frames are in a column, these step through them instead. */
+    private static final Map<Integer, Id> UPRIGHT = Map.of( KeyEvent.VK_UP, Id.PREVIOUS, KeyEvent.VK_DOWN, Id.NEXT ) ;
 
     private PlayerKeys() {}
 
@@ -47,7 +51,7 @@ final class PlayerKeys {
     static boolean press( KeyEvent e, TutorActions actions ) {
         if( e.isMetaDown() || e.isControlDown() || e.isAltDown() ) return false ;
         if( javax.swing.MenuSelectionManager.defaultManager().getSelectedPath().length > 0 ) return false ;
-        Id id = KEYS.get( e.getKeyCode() ) ;
+        Id id = actions.isUpright() ? UPRIGHT.getOrDefault( e.getKeyCode(), KEYS.get( e.getKeyCode() ) ) : KEYS.get( e.getKeyCode() ) ;
         if( id == null ) return false ;
         Action a = actions.get( id ) ;
         if( a.isEnabled() ) a.actionPerformed( new ActionEvent( e.getSource(), ActionEvent.ACTION_PERFORMED, id.name() ) ) ;

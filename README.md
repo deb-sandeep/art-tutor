@@ -22,9 +22,9 @@ and run its `arttutor` script. `mvn test` runs the tests.
 | Key | |
 |---|---|
 | Space | Play / pause |
-| ← → | Previous / next stage |
+| ← → | Previous / next stage; also ↑ ↓ when the frames are on the left or right |
 | Home, End | First / last stage |
-| ↑ ↓ | Faster / slower (5 s to 0.25 s per picture) |
+| [ ] | Faster / slower (5 s to 0.25 s per picture); also ↑ ↓ when the frames are at the top or bottom |
 | O, F | Show the original / final painting; again to go back to the stage |
 | G | Grid on / off; its colour and number of squares are in the display's header |
 | B | Bookmark the current stage, or remove its bookmark |

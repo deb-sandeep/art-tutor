@@ -69,6 +69,7 @@ public final class TutorActions {
 
     private final Map<Id, Action> actions = new EnumMap<>( Id.class ) ;
     private final TutorModel      model ;
+    private boolean               upright ;         // the frames are in a column
 
     public TutorActions( TutorModel model, ThemeManager themes, Host host ) {
         this.model = model ;
@@ -198,6 +199,27 @@ public final class TutorActions {
 
     private void icon( Id id, Glyph g ) {
         Icons.withIcon( get( id ), g ) ;
+    }
+
+    /** Turns the buttons, and the arrow keys, for stepping through the frames the way the frames run: up and down, or left and right. */
+    public void setUpright( boolean b ) {
+        upright = b ;
+        icon( Id.FIRST,    b ? Glyph.FIRST_UP    : Glyph.FIRST ) ;
+        icon( Id.PREVIOUS, b ? Glyph.PREVIOUS_UP : Glyph.PREVIOUS ) ;
+        icon( Id.NEXT,     b ? Glyph.NEXT_DOWN   : Glyph.NEXT ) ;
+        icon( Id.LAST,     b ? Glyph.LAST_DOWN   : Glyph.LAST ) ;
+        describe( Id.PREVIOUS, b ? "Up or left arrow" : "Left arrow" ) ;
+        describe( Id.NEXT,     b ? "Down or right arrow" : "Right arrow" ) ;
+        describe( Id.SLOWER,   "More time for each picture (" + ( b ? "]" : "] or down arrow" ) + ")" ) ;
+        describe( Id.FASTER,   "Less time for each picture (" + ( b ? "[" : "[ or up arrow" ) + ")" ) ;
+    }
+
+    boolean isUpright() {
+        return upright ;
+    }
+
+    private void describe( Id id, String s ) {
+        get( id ).putValue( Action.SHORT_DESCRIPTION, s ) ;
     }
 
     private void define( Id id, String name, KeyStroke accel, Runnable body, String description ) {
