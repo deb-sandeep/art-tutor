@@ -11,6 +11,7 @@ import com.sandy.arttutor.ui.common.Icons ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView.Zone ;
+import com.sandy.arttutor.ui.common.Pinch ;
 import com.sandy.arttutor.ui.common.Prefs ;
 import com.sandy.arttutor.ui.common.SectionPanel ;
 import com.sandy.arttutor.ui.common.UserSplit ;
@@ -26,10 +27,12 @@ import javax.swing.JPanel ;
 import javax.swing.JPopupMenu ;
 import javax.swing.JToggleButton ;
 import javax.swing.KeyStroke ;
+import javax.swing.SwingUtilities ;
 import java.awt.BorderLayout ;
 import java.awt.Dimension ;
 import java.awt.FlowLayout ;
 import java.awt.Graphics ;
+import java.awt.Point ;
 import java.util.prefs.Preferences ;
 
 /** The picture on display, large, with its grid; the player's controls and the film strip under it. */
@@ -151,6 +154,8 @@ public class DisplayPanel extends SectionPanel {
         } ) ;
         showSpeed() ;
         view.setPanning( prefs.getBoolean( PREF_PAN, true ) ) ;
+        // For the whole panel: the pointer says which picture is meant, the pinch itself doesn't reliably
+        Pinch.listen( this, factor -> pinch( factor, getMousePosition( true ) ) ) ;
         getInputMap( WHEN_IN_FOCUSED_WINDOW ).put( KeyStroke.getKeyStroke( "ESCAPE" ), "stopSelecting" ) ;
         getActionMap().put( "stopSelecting", new AbstractAction() {
             @Override
@@ -186,6 +191,13 @@ public class DisplayPanel extends SectionPanel {
         t.add( gridControls ) ;
         t.add( Box.createHorizontalGlue() ) ;
         return t ;
+    }
+
+    /** Zooms the picture at this point of the panel, the small window's or the large one. */
+    void pinch( double factor, Point at ) {
+        if( at != null && SwingUtilities.getDeepestComponentAt( this, at.x, at.y ) instanceof ZoomView v ) {
+            v.zoomBy( factor, SwingUtilities.convertPoint( this, at, v ) ) ;
+        }
     }
 
     public void zoom( int steps )  { view.zoom( steps ) ; }

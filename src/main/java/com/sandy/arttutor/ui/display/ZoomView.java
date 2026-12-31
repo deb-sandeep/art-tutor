@@ -184,7 +184,7 @@ class ZoomView extends PictureView {
         Rectangle r = picture() ;
         double u = ( at.x - r.x ) / (double) r.width, v = ( at.y - r.y ) / (double) r.height ;
         double z = Math.max( 1, Math.min( MAX, look.zoom() * factor ) ) ;
-        if( z < 1.01 ) z = 1 ;
+        if( z < 1.0001 ) z = 1 ;
         Rectangle whole = super.picture() ;
         double w = whole.width * z, h = whole.height * z ;
         look = new Look( z, 0.5, 0.5 ) ;

@@ -29,7 +29,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
 | G | Grid on / off; its colour and number of squares are in the display's header |
 | P | Picture-in-picture on / off |
 | Z | Focus zone: drag over a part of the picture; again for the whole picture |
-| + − 0 | Zoom in / out / show the whole picture (or ⌘ and scroll) |
+| + − 0 | Zoom in / out / show the whole picture (or pinch, or ⌘ and scroll) |
 | ⇧⌘↩ | Display over the whole window |
 | ⌘1 ⌘2 ⌘3 | Show or hide Tutorials, Paintings, Display; ⇧⌘0 restores all three |
 

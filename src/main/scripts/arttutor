@@ -7,5 +7,9 @@
 
 SCRIPTDIR=$(cd "$(dirname "$0")" && pwd)
 
-java -Xdock:name="Art Tutor" -Xmx2g \
+# Java on macOS reports trackpad pinches only through a package of its own
+MAC_OPTIONS=()
+[ "$(uname)" = "Darwin" ] && MAC_OPTIONS=( -Xdock:name="Art Tutor" --add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED )
+
+java "${MAC_OPTIONS[@]}" -Xmx2g \
      -classpath "$SCRIPTDIR/lib/*" com.sandy.arttutor.ArtTutorMain "$@"
