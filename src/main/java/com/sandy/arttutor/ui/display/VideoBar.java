@@ -16,6 +16,10 @@ import javax.swing.JToggleButton ;
 import javax.swing.UIManager ;
 import java.awt.BorderLayout ;
 import java.awt.Dimension ;
+import java.awt.FlowLayout ;
+import java.awt.GridLayout ;
+import java.awt.event.ComponentAdapter ;
+import java.awt.event.ComponentEvent ;
 
 /** The controls under a playing video, in place of the stages' own. */
 class VideoBar extends JPanel {
@@ -32,6 +36,7 @@ class VideoBar extends JPanel {
         void setPaintingOnly( boolean b ) ;
         void setFollowing( boolean b ) ;
         void setStopping( boolean b ) ;
+        void setLeading( boolean b ) ;
     }
 
     static final double SKIP = 10 ;
@@ -41,11 +46,15 @@ class VideoBar extends JPanel {
     private final JSlider place = new JSlider( 0, 1, 0 ), loud = new JSlider( 0, 100, 100 ) ;
     private final JLabel  time  = new JLabel(), speed = new JLabel( "1×", JLabel.CENTER ) ;
     private final JToggleButton only = new JToggleButton( "Painting only" ) ;
-    private final JToggleButton follow = new JToggleButton( "Follow stages" ), stop = new JToggleButton( "Stop at frames" ) ;
+    private final JToggleButton follow = new JToggleButton( "Follow stages" ), stop = new JToggleButton( "Stop at frames" ),
+            lead = new JToggleButton( "Move display image with video" ) ;
+    private final JPanel keys     = new JPanel( new FlowLayout( FlowLayout.CENTER, 6, 1 ) ),
+                         switches = new JPanel( new FlowLayout( FlowLayout.CENTER, 6, 1 ) ),
+                         rows     = new JPanel( new FlowLayout( FlowLayout.CENTER, 8, 0 ) ) ;
     private double  duration ;
     private boolean showing ;                   // the slider is following the video, not the user
 
-    VideoBar( Control c, double volume, boolean paintingOnly, boolean following, boolean stopping ) {
+    VideoBar( Control c, double volume, boolean paintingOnly, boolean following, boolean stopping, boolean leading ) {
         setLayout( new BorderLayout( 8, 4 ) ) ;
         setBorder( BorderFactory.createEmptyBorder( 4, 10, 6, 10 ) ) ;
         JButton restart = Icons.iconOnly( new JButton(), Glyph.FIRST ) ;
@@ -86,6 +95,10 @@ class VideoBar extends JPanel {
         follow.setSelected( following ) ;
         follow.setToolTipText( "Go to a stage's moment when you choose it. Turn off to leave the video where it is." ) ;
         follow.addActionListener( e -> c.setFollowing( follow.isSelected() ) ) ;
+        lead.setFocusable( false ) ;
+        lead.setSelected( leading ) ;
+        lead.setToolTipText( "Each time the video reaches a frame, select it and show it in the display" ) ;
+        lead.addActionListener( e -> c.setLeading( lead.isSelected() ) ) ;
         add( place, BorderLayout.CENTER ) ;
         JPanel right = new JPanel() ;
         right.setLayout( new BoxLayout( right, BoxLayout.X_AXIS ) ) ;
@@ -104,15 +117,25 @@ class VideoBar extends JPanel {
             right.add( Box.createHorizontalStrut( 6 ) ) ;
         }
         add( right, BorderLayout.EAST ) ;
-        JPanel row = new JPanel() ;
-        row.setLayout( new BoxLayout( row, BoxLayout.X_AXIS ) ) ;
-        row.add( Box.createHorizontalGlue() ) ;
-        for( JComponent x : new JComponent[]{ restart, skip( "−10 s", c, -SKIP ), play, skip( "+10 s", c, SKIP ), next, stop, only, follow } ) {
-            row.add( x ) ;
-            row.add( Box.createHorizontalStrut( x == next ? 14 : 6 ) ) ;
-        }
-        row.add( Box.createHorizontalGlue() ) ;
-        add( row, BorderLayout.SOUTH ) ;
+        for( JComponent x : new JComponent[]{ restart, skip( "−10 s", c, -SKIP ), play, skip( "+10 s", c, SKIP ), next } ) keys.add( x ) ;
+        for( JComponent x : new JComponent[]{ stop, only, follow, lead } ) switches.add( x ) ;
+        rows.add( keys ) ;
+        rows.add( switches ) ;
+        add( rows, BorderLayout.SOUTH ) ;
+        addComponentListener( new ComponentAdapter() {
+            @Override
+            public void componentResized( ComponentEvent e ) {
+                fit() ;
+            }
+        } ) ;
+    }
+
+    /** The buttons and the switches share a row if there is room, else they have one each. */
+    private void fit() {
+        boolean two = keys.getPreferredSize().width + switches.getPreferredSize().width + 40 > getWidth() ;
+        if( two == rows.getLayout() instanceof GridLayout ) return ;
+        rows.setLayout( two ? new GridLayout( 2, 1 ) : new FlowLayout( FlowLayout.CENTER, 8, 0 ) ) ;
+        revalidate() ;
     }
 
     private static JButton skip( String text, Control c, double by ) {
@@ -141,6 +164,7 @@ class VideoBar extends JPanel {
     /** @param b true if the stages are on display at the same time */
     void setBesideStages( boolean b ) {
         follow.setVisible( b ) ;
+        fit() ;
     }
 
     void setPaintingOnlyPossible( boolean b ) {

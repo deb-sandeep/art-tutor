@@ -61,6 +61,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
   to where it started and Esc closes it. Clicking a thumbnail jumps to its moment. "Painting only" hides the table and
   palette. The last frame the video has reached is outlined in blue. N, or the button
   after +10 s, jumps to the next frame; "Stop at frames" pauses at each one.
+  "Move display image with video" selects and shows each frame as the video reaches it.
   ↑ ↓, or − and + beside the time, change its speed from 0.25× to 2×.
   The windows button beside it, or the Play menu, moves the video into a small
   window over the display or a window of its own for another screen. The stages stay

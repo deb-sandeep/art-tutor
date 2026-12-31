@@ -55,7 +55,7 @@ class VideoDeck {
 
     private static final int    WIDTH = 1920 ;
     private static final String PREF_VOLUME = "videoVolume", PREF_PAINTING_ONLY = "videoPaintingOnly", PREF_PLACE = "videoPlace",
-            PREF_FOLLOW = "videoFollowsStages", PREF_STOP = "videoStopsAtFrames", PREF_SPEED = "videoSpeed", PREF_SMALL = "videoSmallWindow", PREF_BOUNDS = "videoWindow" ;
+            PREF_FOLLOW = "videoFollowsStages", PREF_STOP = "videoStopsAtFrames", PREF_SPEED = "videoSpeed", PREF_LEAD = "videoMovesDisplay", PREF_SMALL = "videoSmallWindow", PREF_BOUNDS = "videoWindow" ;
 
     private static final List<Double> SPEEDS = List.of( 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 ) ;
 
@@ -75,6 +75,9 @@ class VideoDeck {
     private VideoPlayer player ;               // null until the file has been looked at
     private Video.Info  size ;
     private double      start, time, playedFrom ;
+    private boolean     leading ;              // the stage on display follows the video
+    private boolean     moving ;               // it is doing so just now, so that isn't the user choosing one
+    private int         ledTo = -1 ;           // the stage last reached while leading
     private int         cut = -1 ;             // the stage it is cut like now
     private boolean     stopping ;             // pause at each frame
     private boolean     stale ;                // paused at another speed than is set now
@@ -92,13 +95,14 @@ class VideoDeck {
         this.onArranged = onArranged ;
         this.onTime     = onTime ;
         stopping = prefs.getBoolean( PREF_STOP, false ) ;
+        leading  = prefs.getBoolean( PREF_LEAD, false ) ;
         place  = Prefs.getEnum( prefs, PREF_PLACE, VideoPlace.DISPLAY ) ;
         screen = new ZoomView( store, onLook, null ) ;
         screen.setVisible( false ) ;
         small  = new PictureInPicture( store, savedPlace(), this::savePlace, () -> {}, this::close, List.of() ) ;
         small.setVisible( false ) ;
         small.setOpaque( true ) ;              // it covers all behind it, which then needn't be painted for each picture
-        bar    = new VideoBar( controls(), prefs.getDouble( PREF_VOLUME, 1 ), prefs.getBoolean( PREF_PAINTING_ONLY, true ), prefs.getBoolean( PREF_FOLLOW, true ), stopping ) ;
+        bar    = new VideoBar( controls(), prefs.getDouble( PREF_VOLUME, 1 ), prefs.getBoolean( PREF_PAINTING_ONLY, true ), prefs.getBoolean( PREF_FOLLOW, true ), stopping, leading ) ;
         bar.setSpeed( speed() ) ;
         jump.setRepeats( false ) ;
         MouseAdapter click = new MouseAdapter() {
@@ -239,6 +243,7 @@ class VideoDeck {
         player = null ;
         if( !on ) return ;
         on = false ;
+        ledTo = -1 ;
         onTime.accept( Double.NaN ) ;
         arrange() ;
         screen.setImage( null ) ;
@@ -427,6 +432,23 @@ class VideoDeck {
     private void moved() {
         onTime.accept( time ) ;
         if( cutLike() != cut ) followZone() ;
+        if( leading ) lead() ;
+    }
+
+    /** Shows the last listed stage the video has reached, when that is another one than before. */
+    private void lead() {
+        int i = reached( model.getListedTimes(), time ), stage = i < 0 ? -1 : model.getListed().get( i ) ;
+        if( stage == ledTo ) return ;             // also if the user has chosen another since: the video is about to go there
+        ledTo = stage ;
+        if( stage < 0 || stage == model.getStage() && model.getShown() == Shown.STAGE ) return ;
+        moving = true ;
+        try {
+            model.pause() ;
+            model.showStage( stage ) ;
+        }
+        finally {
+            moving = false ;
+        }
     }
 
     private void nextFrame() {
@@ -448,6 +470,7 @@ class VideoDeck {
 
     /** A stage was chosen while the video is on: the video goes to its moment, unless the stages are playing or it isn't to follow. */
     private void stageChosen() {
+        if( moving ) return ;
         boolean here = place == VideoPlace.DISPLAY ;
         if( !here && ( model.isPlaying() || !prefs.getBoolean( PREF_FOLLOW, true ) ) ) return ;
         start = model.getStages().get( model.getStage() ).time() ;
@@ -493,6 +516,14 @@ class VideoDeck {
                 stopping   = b ;
                 playedFrom = time ;
                 prefs.putBoolean( PREF_STOP, b ) ;
+            }
+
+            @Override
+            public void setLeading( boolean b ) {
+                leading = b ;
+                ledTo   = -1 ;
+                prefs.putBoolean( PREF_LEAD, b ) ;
+                if( b && player != null ) lead() ;
             }
 
             @Override
