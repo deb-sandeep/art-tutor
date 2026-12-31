@@ -33,6 +33,11 @@ public final class VideoPlayer {
         void ended( String problem ) ;
     }
 
+    /** Where the sound goes; tests listen in. */
+    interface Lines {
+        SourceDataLine get( AudioFormat f ) throws LineUnavailableException ;
+    }
+
     private static final int    RATE = 44100, BYTES = 4 ;         // 16 bit stereo
     private static final double MAX_FPS = 30, LATE = 0.08 ;
 
@@ -41,11 +46,17 @@ public final class VideoPlayer {
     private final int        width, height ;
     private final double     fps ;
     private final Listener   listener ;
+    private final Lines      lines ;
     private volatile double  volume = 1, speed = 1 ;
     private Run              run ;
 
     /** @param maxWidth pictures wider than this are made smaller */
     public VideoPlayer( File file, Video.Info info, int maxWidth, Listener listener ) {
+        this( file, info, maxWidth, listener, AudioSystem::getSourceDataLine ) ;
+    }
+
+    VideoPlayer( File file, Video.Info info, int maxWidth, Listener listener, Lines lines ) {
+        this.lines    = lines ;
         this.file     = file ;
         this.info     = info ;
         this.listener = listener ;
@@ -224,6 +235,32 @@ public final class VideoPlayer {
             return false ;
         }
 
+        private synchronized boolean isPaused() {
+            return paused ;
+        }
+
+        /** @return false if playing was stopped */
+        private synchronized boolean waitWhilePaused() throws InterruptedException {
+            while( paused && !stopped ) wait() ;
+            return !stopped ;
+        }
+
+        /**
+         * Hands all of it to the sound card. A line that is paused doesn't
+         * wait for room but returns at once, having taken only part: the rest
+         * must be kept until playing goes on, or it is lost.
+         * @return false if playing was stopped
+         */
+        private boolean write( SourceDataLine l, byte[] b, int length ) throws InterruptedException {
+            for( int done = 0; done < length; ) {
+                if( !waitWhilePaused() ) return false ;
+                int n = l.write( b, done, length - done ) ;
+                done += n ;
+                if( n == 0 ) Thread.sleep( 5 ) ;
+            }
+            return true ;
+        }
+
         private void playSound() {
             SourceDataLine l = null ;
             try {
@@ -234,7 +271,7 @@ public final class VideoPlayer {
                 int n = in.readNBytes( b, 0, b.length ) ;
                 if( n < BYTES ) return ;                   // a silent video: the computer's clock keeps time
                 AudioFormat f = new AudioFormat( RATE, 16, 2, true, false ) ;
-                l = AudioSystem.getSourceDataLine( f ) ;
+                l = lines.get( f ) ;
                 l.open( f, b.length * 5 ) ;
                 firstPicture.await() ;
                 synchronized( this ) {
@@ -245,9 +282,12 @@ public final class VideoPlayer {
                 }
                 for( ; n >= BYTES && !stopped; n = in.readNBytes( b, 0, b.length ) ) {
                     louder( b, n, volume ) ;
-                    l.write( b, 0, n / BYTES * BYTES ) ;
+                    if( !write( l, b, n / BYTES * BYTES ) ) return ;
                 }
-                if( !stopped ) l.drain() ;
+                while( waitWhilePaused() ) {
+                    l.drain() ;                            // a pause cuts this short
+                    if( !isPaused() ) break ;
+                }
             }
             catch( IOException | LineUnavailableException | IllegalArgumentException e ) {
                 // no sound to be had: the pictures go on without
