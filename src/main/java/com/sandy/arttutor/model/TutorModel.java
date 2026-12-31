@@ -2,6 +2,7 @@ package com.sandy.arttutor.model;
 
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
+import com.sandy.arttutor.io.BookmarkFile ;
 import com.sandy.arttutor.io.Workspace ;
 import com.sandy.arttutor.io.Workspace.Entry ;
 import com.sandy.arttutor.io.Workspace.State ;
@@ -9,9 +10,16 @@ import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.model.event.TutorListener ;
 
 import java.io.File ;
+import java.io.IOException ;
+import java.util.Collections ;
+import java.util.LinkedHashMap ;
+import java.util.LinkedHashSet ;
 import java.util.List ;
+import java.util.Map ;
 import java.util.Optional ;
+import java.util.Set ;
 import java.util.concurrent.CopyOnWriteArrayList ;
+import java.util.stream.IntStream ;
 
 /**
  * The workspace, the open tutorial, which of its pictures is on display and
@@ -20,7 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList ;
 public final class TutorModel {
 
     /** Seconds per picture, slowest first. */
-    public static final List<Double> SPEEDS = List.of( 5.0, 3.0, 2.0, 1.5, 1.0, 0.5, 0.25 ) ;
+    public static final List<Double> SPEEDS = List.of( 5.0, 3.0, 2.0, 1.5, 1.0, 0.75, 0.5, 0.25 ) ;
     private static final int DEFAULT_SPEED = 3 ;
 
     private final List<TutorListener> listeners = new CopyOnWriteArrayList<>() ;
@@ -30,7 +38,10 @@ public final class TutorModel {
     private Entry       open ;
     private Shown       shown = Shown.STAGE ;
     private int         stage ;
-    private Pin         pin = Pin.FINAL ;
+    private final Map<Integer, Pin> pins = new LinkedHashMap<>() ;     // the small windows, oldest first
+    private int         nextPin ;
+    private Set<String> bookmarks = new LinkedHashSet<>() ;            // by image
+    private Listing     listing = Listing.ALL ;
     private boolean     pinShowing ;
     private boolean     playing ;
     private int         speed = DEFAULT_SPEED ;
@@ -70,25 +81,28 @@ public final class TutorModel {
 
     /** @param e a READY entry, from the workspace or not; or null for none */
     public void open( Entry e ) {
-        open( e, 0, null ) ;
+        open( e, 0, List.of() ) ;
     }
 
     /**
      * Opens a tutorial as the user left it.
      *
      * @param atStage the nearest there is
-     * @param pinned  the picture for the picture-in-picture window; null for the final painting
+     * @param pinned  the pictures for the small windows; those the tutorial doesn't have are left out
      */
-    public void open( Entry e, int atStage, Pin pinned ) {
+    public void open( Entry e, int atStage, List<Pin> pinned ) {
         if( e != null && e.state() != State.READY ) throw new IllegalArgumentException( e.title() + " can't be opened" ) ;
         open    = e ;
         stage   = Math.max( 0, Math.min( lastStage(), atStage ) ) ;
         shown   = Shown.STAGE ;
-        pin     = has( pinned ) ? pinned : has( Pin.FINAL ) ? Pin.FINAL : new Pin( Shown.STAGE, lastStage() ) ;
+        pins.clear() ;
+        for( Pin p : pinned ) if( has( p ) ) pins.put( nextPin++, p ) ;
+        if( pinShowing ) needPin() ;
+        readBookmarks() ;
         setPlaying( false ) ;
         fire( new TutorEvent.TutorialOpened( e ) ) ;
         firePicture() ;
-        firePin() ;
+        firePins() ;
     }
 
     public Entry getOpen() {
@@ -141,7 +155,7 @@ public final class TutorModel {
         if( open == null ) return ;
         stage = Math.max( 0, Math.min( lastStage(), i ) ) ;
         shown = Shown.STAGE ;
-        if( stage == lastStage() ) setPlaying( false ) ;
+        if( step( stage, 1 ) < 0 ) setPlaying( false ) ;
         firePicture() ;
     }
 
@@ -162,50 +176,172 @@ public final class TutorModel {
     }
 
     /** From the original or final painting, Next and Previous go back to the current stage. */
-    public void next()     { showStage( shown == Shown.STAGE ? stage + 1 : stage ) ; }
-    public void previous() { showStage( shown == Shown.STAGE ? stage - 1 : stage ) ; }
-    public void first()    { showStage( 0 ) ; }
-    public void last()     { showStage( lastStage() ) ; }
+    public void next()     { move( 1 ) ; }
+    public void previous() { move( -1 ) ; }
+    public void first()    { toEnd( -1 ) ; }
+    public void last()     { toEnd( 1 ) ; }
 
-    public boolean canGoBack()    { return open != null && ( shown != Shown.STAGE || stage > 0 ) ; }
-    public boolean canGoForward() { return open != null && ( shown != Shown.STAGE || stage < lastStage() ) ; }
+    public boolean canGoBack()    { return open != null && ( shown != Shown.STAGE || step( stage, -1 ) >= 0 ) ; }
+    public boolean canGoForward() { return open != null && ( shown != Shown.STAGE || step( stage, 1 ) >= 0 ) ; }
+
+    /** The stages to go through, in order. */
+    public List<Integer> getListed() {
+        Listing l = getListing() ;
+        return IntStream.range( 0, getStages().size() )
+                .filter( i -> l == Listing.ALL || isBookmarked( i ) == ( l == Listing.ONLY_BOOKMARKS ) ).boxed().toList() ;
+    }
+
+    private void move( int by ) {
+        int i = shown == Shown.STAGE ? step( stage, by ) : stage ;
+        if( i >= 0 ) showStage( i ) ;
+        else         setPlaying( false ) ;
+    }
+
+    private void toEnd( int way ) {
+        List<Integer> l = getListed() ;
+        if( !l.isEmpty() ) showStage( l.get( way < 0 ? 0 : l.size() - 1 ) ) ;
+    }
+
+    /** The nearest listed stage before or after this one; -1 for none. */
+    private int step( int from, int by ) {
+        int best = -1 ;
+        for( int i : getListed() ) {
+            if( by > 0 && i > from )  return i ;
+            if( by < 0 && i < from )  best = i ;
+        }
+        return best ;
+    }
+
+    /**
+     * Some stages were taken out of the open tutorial. Everything else stays
+     * as it is: the stage on display, if it is still there, and the small windows.
+     */
+    public void stagesRemoved( Tutorial now ) {
+        List<Picture> old = getStages() ;
+        List<String> left = now.stages().stream().map( Picture::image ).toList() ;
+        setPlaying( false ) ;
+        int at = left.indexOf( old.get( stage ).image() ) ;
+        if( at < 0 ) at = (int) old.subList( 0, stage ).stream().filter( p -> left.contains( p.image() ) ).count() ;     // the one after it
+        stage = Math.min( left.size() - 1, at ) ;
+        for( Integer id : List.copyOf( pins.keySet() ) ) {
+            Pin p = pins.get( id ) ;
+            if( p.what() != Shown.STAGE ) continue ;
+            int i = left.indexOf( old.get( p.stage() ).image() ) ;
+            if( i < 0 ) pins.remove( id ) ;
+            else        pins.put( id, new Pin( Shown.STAGE, i ) ) ;
+        }
+        if( pins.isEmpty() ) pinShowing = false ;
+        for( Picture p : old ) if( !left.contains( p.image() ) ) bookmarks.remove( p.image() ) ;
+        open = new Entry( open.folder(), open.state(), open.title(), now, null ) ;
+        if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
+        fire( new TutorEvent.BookmarksChanged( true ) ) ;
+        firePicture() ;
+        firePins() ;
+    }
+
+    // ---------------- Bookmarks ----------------
+
+    /** The bookmarked stages, in order. */
+    public List<Integer> getBookmarks() {
+        return IntStream.range( 0, getStages().size() ).filter( this::isBookmarked ).boxed().toList() ;
+    }
+
+    /** The bookmarked images, as they are saved. */
+    public Set<String> getBookmarkedImages() {
+        return Set.copyOf( bookmarks ) ;
+    }
+
+    public boolean isBookmarked( int stage ) {
+        return stage < getStages().size() && bookmarks.contains( getStages().get( stage ).image() ) ;
+    }
+
+    public void toggleBookmark( int stage ) {
+        if( stage < 0 || stage >= getStages().size() ) return ;
+        String image = getStages().get( stage ).image() ;
+        if( !bookmarks.remove( image ) ) bookmarks.add( image ) ;
+        if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
+        fire( new TutorEvent.BookmarksChanged( true ) ) ;
+    }
+
+    /** Which stages are listed now: all of them if there would be none otherwise. */
+    public Listing getListing() {
+        int marked = getBookmarks().size() ;
+        return marked == 0 || listing == Listing.WITHOUT_BOOKMARKS && marked == getStages().size() ? Listing.ALL : listing ;
+    }
+
+    public void setListing( Listing l ) {
+        if( l == listing ) return ;
+        listing = l ;
+        fire( new TutorEvent.BookmarksChanged( false ) ) ;
+    }
+
+    private void readBookmarks() {
+        try {
+            bookmarks = open == null ? new LinkedHashSet<>() : BookmarkFile.read( open.folder() ) ;
+        }
+        catch( IOException e ) {
+            bookmarks = new LinkedHashSet<>() ;        // the file is put aside if new ones are saved
+        }
+        if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
+    }
 
     // ---------------- Picture in picture ----------------
 
-    public Pin getPin() {
-        return pin ;
+    /** The small windows' pictures by the windows' ids, oldest first. */
+    public Map<Integer, Pin> getPins() {
+        return Collections.unmodifiableMap( new LinkedHashMap<>( pins ) ) ;
     }
 
     public boolean isPinShowing() {
         return pinShowing ;
     }
 
-    /** Shows this picture in the picture-in-picture window. */
+    /** Shows this picture in another small window. */
     public void pin( Pin p ) {
         if( !has( p ) ) return ;
-        pin        = p ;
+        pins.put( nextPin++, p ) ;
         pinShowing = true ;
-        firePin() ;
+        firePins() ;
     }
 
+    /** Changes the picture in one small window. */
+    public void setPin( int id, Pin p ) {
+        if( !pins.containsKey( id ) || !has( p ) ) return ;
+        pins.put( id, p ) ;
+        firePins() ;
+    }
+
+    /** Closes one small window. */
+    public void unpin( int id ) {
+        if( pins.remove( id ) == null ) return ;
+        if( pins.isEmpty() ) pinShowing = false ;
+        firePins() ;
+    }
+
+    /** Shows or hides all the small windows; if there are none, showing them makes one with the final painting. */
     public void setPinShowing( boolean b ) {
         if( b == pinShowing ) return ;
         pinShowing = b ;
-        firePin() ;
+        if( b ) needPin() ;
+        firePins() ;
     }
 
-    /** The pinned picture's file; empty with no tutorial open. */
-    public Optional<File> pinnedFile() {
-        if( !has( pin ) ) return Optional.empty() ;
-        return Optional.of( open.file( pin.what() == Shown.STAGE ? getStages().get( pin.stage() ) : picture( pin.what() ).get() ) ) ;
+    private void needPin() {
+        if( pins.isEmpty() && open != null ) pins.put( nextPin++, has( Pin.FINAL ) ? Pin.FINAL : new Pin( Shown.STAGE, lastStage() ) ) ;
+    }
+
+    /** A pin's picture file; empty if there is none. */
+    public Optional<File> file( Pin p ) {
+        if( !has( p ) ) return Optional.empty() ;
+        return Optional.of( open.file( p.what() == Shown.STAGE ? getStages().get( p.stage() ) : picture( p.what() ).get() ) ) ;
     }
 
     private boolean has( Pin p ) {
         return p != null && open != null && ( p.what() == Shown.STAGE ? p.stage() < getStages().size() : picture( p.what() ).isPresent() ) ;
     }
 
-    private void firePin() {
-        fire( new TutorEvent.PinChanged( pin, pinShowing ) ) ;
+    private void firePins() {
+        fire( new TutorEvent.PinsChanged( pinShowing ) ) ;
     }
 
     // ---------------- Playing ----------------
@@ -214,14 +350,18 @@ public final class TutorModel {
         return playing ;
     }
 
+    public boolean canPlay() {
+        return getListed().size() > 1 ;
+    }
+
     /** Plays on from the current stage, or from the start if it is the last; or pauses. */
     public void togglePlay() {
-        if( open == null || lastStage() == 0 ) return ;
+        if( !canPlay() ) return ;
         if( playing ) {
             setPlaying( false ) ;
             return ;
         }
-        if( stage == lastStage() )          showStage( 0 ) ;
+        if( step( stage, 1 ) < 0 )          first() ;
         else if( shown != Shown.STAGE )     showStage( stage ) ;
         setPlaying( true ) ;
     }

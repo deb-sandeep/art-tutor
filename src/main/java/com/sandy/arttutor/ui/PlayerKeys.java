@@ -25,7 +25,8 @@ final class PlayerKeys {
             entry( KeyEvent.VK_O, Id.SHOW_ORIGINAL ), entry( KeyEvent.VK_F, Id.SHOW_FINAL ),
             entry( KeyEvent.VK_EQUALS, Id.ZOOM_IN ), entry( KeyEvent.VK_PLUS, Id.ZOOM_IN ), entry( KeyEvent.VK_ADD, Id.ZOOM_IN ),
             entry( KeyEvent.VK_MINUS, Id.ZOOM_OUT ), entry( KeyEvent.VK_SUBTRACT, Id.ZOOM_OUT ), entry( KeyEvent.VK_0, Id.RESET_VIEW ),
-            entry( KeyEvent.VK_Z, Id.FOCUS_ZONE ),
+            entry( KeyEvent.VK_Z, Id.FOCUS_ZONE ), entry( KeyEvent.VK_B, Id.BOOKMARK ),
+            entry( KeyEvent.VK_DELETE, Id.DELETE_STAGE ), entry( KeyEvent.VK_BACK_SPACE, Id.DELETE_STAGE ),
             entry( KeyEvent.VK_V, Id.PLAY_VIDEO ) ) ;
 
     private PlayerKeys() {}

@@ -1,7 +1,6 @@
 package com.sandy.arttutor.model.event;
 
 import com.sandy.arttutor.io.Workspace.Entry ;
-import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 
 import java.util.List ;
@@ -22,8 +21,11 @@ public sealed interface TutorEvent {
      */
     record PictureChanged( Shown shown, int stage ) implements TutorEvent {}
 
-    /** Another picture is pinned over the display, or it was shown or hidden. */
-    record PinChanged( Pin pin, boolean showing ) implements TutorEvent {}
+    /** A small window was opened, closed or given another picture, or they were all shown or hidden. */
+    record PinsChanged( boolean showing ) implements TutorEvent {}
+
+    /** Other stages are listed. @param edited true if the bookmarks or stages changed, false if only the choice of which to list */
+    record BookmarksChanged( boolean edited ) implements TutorEvent {}
 
     /** Playback started, stopped or changed speed. */
     record PlaybackChanged( boolean playing, double secondsPerPicture ) implements TutorEvent {}

@@ -11,6 +11,8 @@ import javax.swing.JRadioButtonMenuItem ;
 /** File, View, Play, Help; every item is a shared action from {@link TutorActions}. */
 class TutorMenuBar extends JMenuBar {
 
+    private static final int BOOKMARKS_AT = 10 ;     // in the Play menu, after the speed
+
     TutorMenuBar( TutorActions actions ) {
         JMenu file = menu( actions, "File", Id.NEW_TUTORIAL, null, Id.OPEN_WORKSPACE, Id.OPEN_TUTORIAL, Id.REFRESH, null,
                            Id.REVEAL, Id.FREE_SPACE, null, Id.EXIT ) ;
@@ -31,6 +33,7 @@ class TutorMenuBar extends JMenuBar {
         view.add( actions.get( Id.MAXIMIZE_DISPLAY ) ) ;
         view.add( actions.get( Id.SHOW_ALL ) ) ;
         view.addSeparator() ;
+        view.add( new JCheckBoxMenuItem( actions.get( Id.TOOLBAR ) ) ) ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.GRID ) ) ) ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.PIP ) ) ) ;
         view.add( actions.get( Id.PIN_DISPLAYED ) ) ;
@@ -38,8 +41,14 @@ class TutorMenuBar extends JMenuBar {
         for( Id id : new Id[]{ Id.ZOOM_IN, Id.ZOOM_OUT, Id.RESET_VIEW } ) view.add( actions.get( id ) ) ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.PAN ) ) ) ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.FOCUS_ZONE ) ) ) ;
-        JMenu play = menu( actions, "Play", Id.PLAY, null, Id.FIRST, Id.PREVIOUS, Id.NEXT, Id.LAST, null, Id.SLOWER, Id.FASTER, null,
+        JMenu play = menu( actions, "Play", Id.PLAY, null, Id.FIRST, Id.PREVIOUS, Id.NEXT, Id.LAST, null, Id.FASTER, Id.SLOWER, null,
                            Id.SHOW_ORIGINAL, Id.SHOW_FINAL, null, Id.PLAY_VIDEO ) ;
+        play.insert( new JCheckBoxMenuItem( actions.get( Id.BOOKMARK ) ), BOOKMARKS_AT ) ;
+        play.insert( new JCheckBoxMenuItem( actions.get( Id.BOOKMARKS_ONLY ) ), BOOKMARKS_AT + 1 ) ;
+        play.insert( new JCheckBoxMenuItem( actions.get( Id.BOOKMARKS_HIDDEN ) ), BOOKMARKS_AT + 2 ) ;
+        play.insert( actions.get( Id.DELETE_BOOKMARKED ), BOOKMARKS_AT + 3 ) ;
+        play.insert( actions.get( Id.DELETE_STAGE ), BOOKMARKS_AT + 4 ) ;
+        play.insertSeparator( BOOKMARKS_AT + 5 ) ;
         for( Id id : new Id[]{ Id.VIDEO_DISPLAY, Id.VIDEO_SMALL, Id.VIDEO_WINDOW } ) play.add( new JRadioButtonMenuItem( actions.get( id ) ) ) ;
         add( file ) ;
         add( view ) ;

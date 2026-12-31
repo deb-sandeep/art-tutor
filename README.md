@@ -27,7 +27,9 @@ and run its `arttutor` script. `mvn test` runs the tests.
 | ↑ ↓ | Faster / slower (5 s to 0.25 s per picture) |
 | O, F | Show the original / final painting; again to go back to the stage |
 | G | Grid on / off; its colour and number of squares are in the display's header |
-| P | Picture-in-picture on / off |
+| B | Bookmark the current stage, or remove its bookmark |
+| Delete | Delete the current stage, after asking |
+| P | Show or hide the small picture windows |
 | V | Play the video from the picture on display; again to go back |
 | Z | Focus zone: drag over a part of the picture; again for the whole picture |
 | + − 0 | Zoom in / out / show the whole picture (or pinch, or ⌘ and scroll) |
@@ -37,11 +39,22 @@ and run its `arttutor` script. `mvn test` runs the tests.
 - **Panes**: each header has minimise (to a strip at the side), maximise /
   restore, and hide. Drag the dividers to resize, including the one above the
   thumbnails, which grow with their strip.
-- **Picture-in-picture**: right-click any picture to show it in a small window
-  over the display, and compare the stages with it. Drag the window to move it,
-  or its edges to resize it. Point at it for buttons to zoom, reset and close;
-  once zoomed in, drag the picture to move about in it, and the bar at the top
-  to move the window.
+- **Small picture windows**: right-click any picture, or press the button with a
+  plus, to open it in a small window over the display. Open as many as you like;
+  each has its own picture, place and zoom. Drag a window to move it, or its edges
+  to resize it. Point at it for buttons to show the original, the final painting or
+  a bookmark, and to zoom, reset and close; once zoomed in, drag the picture to
+  move about in it, and the bar at the top to move the window. The grid is the
+  same as the display's.
+- **Bookmarks**: B marks the picture on display, or unmarks it; so does a
+  right-click on a thumbnail. Marked pictures have an orange ribbon. The buttons
+  beside the thumbnails list only the bookmarks, hide them, or delete them all;
+  the arrows and Play go through just what is listed. Bookmarks are kept in
+  `bookmarks.json` in the tutorial's folder.
+- **Deleting a stage**: Delete, or a right-click on its thumbnail. It asks first,
+  and the picture goes to the Trash.
+- **Toolbar**: the button in the Display's header hides or shows the row of
+  buttons above the picture.
 - **Video**: V, or a right-click on a thumbnail, plays the video from that
   picture's moment, in its place. Space pauses, ← → skip 10 seconds, Home goes back
   to where it started and Esc closes it. Clicking a thumbnail jumps to its moment. "Painting only" hides the table and palette.
@@ -57,7 +70,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
   the stages change.
 
 Every setting is saved as it is changed: layout, theme, grid, speed, zoom,
-picture-in-picture, and the stage each tutorial was left at.
+the small windows, and the stage each tutorial was left at.
 
 ## Making a tutorial (⌘N)
 

@@ -1,5 +1,6 @@
 package com.sandy.arttutor.ui;
 
+import com.sandy.arttutor.model.Listing ;
 import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
@@ -18,6 +19,7 @@ import java.awt.event.ActionEvent ;
 import java.awt.event.InputEvent ;
 import java.awt.event.KeyEvent ;
 import java.util.EnumMap ;
+import java.util.List ;
 import java.util.Map ;
 
 /**
@@ -30,9 +32,9 @@ public final class TutorActions {
 
     public enum Id {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, FREE_SPACE, EXIT,
-        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID, PIP, PIN_DISPLAYED,
+        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, TOOLBAR, GRID, PIP, PIN_DISPLAYED,
         ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
-        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO, VIDEO_DISPLAY, VIDEO_SMALL, VIDEO_WINDOW,
+        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, BOOKMARK, BOOKMARKS_ONLY, BOOKMARKS_HIDDEN, DELETE_BOOKMARKED, DELETE_STAGE, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO, VIDEO_DISPLAY, VIDEO_SMALL, VIDEO_WINDOW,
         ABOUT
     }
 
@@ -46,6 +48,8 @@ public final class TutorActions {
         void togglePane( Panes.Pane p ) ;
         void toggleMaximized() ;
         void showAllPanes() ;
+        void toggleToolbar() ;
+        void deleteStages( List<Integer> stages ) ;
         void toggleGrid() ;
         void zoom( int steps ) ;
         void resetView() ;
@@ -83,6 +87,7 @@ public final class TutorActions {
         define( Id.DISPLAY,          "Display",          key( KeyEvent.VK_3, MENU ), () -> host.togglePane( Panes.Pane.DISPLAY ), "Show or hide the large picture and its controls" ) ;
         define( Id.SHOW_ALL,         "Restore all panes", key( KeyEvent.VK_0, MENU | SHIFT ), host::showAllPanes, "Open every pane that is hidden, minimised or covered" ) ;
         define( Id.MAXIMIZE_DISPLAY, "Maximise display", key( KeyEvent.VK_ENTER, MENU | SHIFT ), host::toggleMaximized, null ) ;
+        define( Id.TOOLBAR,          "Display toolbar",  null, host::toggleToolbar, "Show or hide the row of buttons above the picture" ) ;
         define( Id.GRID,             "Grid",             null, host::toggleGrid, "Show or hide the grid (G)" ) ;
 
         define( Id.ZOOM_IN,          "Zoom in",          key( KeyEvent.VK_EQUALS, MENU ), () -> host.zoom( 1 ),  "Also +, or scroll with ⌘ held" ) ;
@@ -92,17 +97,24 @@ public final class TutorActions {
         define( Id.FOCUS_ZONE,       "Focus zone",       null, host::toggleZone,
                 "Drag over a part of the picture to see only that part of every picture; again for the whole (Z)" ) ;
         define( Id.PIP,              "Picture in picture", null, () -> model.setPinShowing( !model.isPinShowing() ),
-                "Compare with another picture in a small window (P). Right-click any picture to choose it." ) ;
-        define( Id.PIN_DISPLAYED,    "Show this picture in picture-in-picture", null, () -> model.pin( new Pin( model.getShown(),
-                model.getShown() == Shown.STAGE ? model.getStage() : 0 ) ), "Keeps the picture on display in the small window" ) ;
+                "Show or hide the small windows with pictures to compare with (P)" ) ;
+        define( Id.PIN_DISPLAYED,    "Open this picture in a small window", null, () -> model.pin( new Pin( model.getShown(),
+                model.getShown() == Shown.STAGE ? model.getStage() : 0 ) ), "Another small window, with the picture on display" ) ;
 
         define( Id.PLAY,     "Play",             null, model::togglePlay, "Space" ) ;
         define( Id.FIRST,    "Rewind to start",  null, model::first,      "Home" ) ;
         define( Id.PREVIOUS, "Previous stage",   null, model::previous,   "Left arrow" ) ;
         define( Id.NEXT,     "Next stage",       null, model::next,       "Right arrow" ) ;
         define( Id.LAST,     "Go to end",        null, model::last,       "End" ) ;
-        define( Id.SLOWER,   "Slower",           null, model::slower,     "Down arrow" ) ;
-        define( Id.FASTER,   "Faster",           null, model::faster,     "Up arrow" ) ;
+        define( Id.SLOWER,   "Slower",           null, model::slower,     "More time for each picture (Down arrow)" ) ;
+        define( Id.FASTER,   "Faster",           null, model::faster,     "Less time for each picture (Up arrow)" ) ;
+        define( Id.BOOKMARK, "Bookmark this stage", null, () -> model.toggleBookmark( model.getStage() ), "Set or remove a bookmark on the current stage (B)" ) ;
+        define( Id.BOOKMARKS_ONLY, "Only bookmarks", null, () -> list( Listing.ONLY_BOOKMARKS ),
+                "List, step through and play only the bookmarked stages" ) ;
+        define( Id.BOOKMARKS_HIDDEN, "Hide bookmarks", null, () -> list( Listing.WITHOUT_BOOKMARKS ),
+                "Leave the bookmarked stages out of the list, and of play" ) ;
+        define( Id.DELETE_BOOKMARKED, "Delete bookmarked stages…", null, () -> host.deleteStages( model.getBookmarks() ), "Asks first" ) ;
+        define( Id.DELETE_STAGE, "Delete this stage…", null, () -> host.deleteStages( List.of( model.getStage() ) ), "Asks first (Delete)" ) ;
         define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( Shown.REFERENCE ), "O; again to go back to the stage" ) ;
         define( Id.SHOW_FINAL,    "Show final painting", null, () -> model.show( Shown.FINAL ),     "F; again to go back to the stage" ) ;
         define( Id.PLAY_VIDEO, "Play video from here", null, host::toggleVideo, "Play the video from the moment of the picture on display; again to go back (V)" ) ;
@@ -115,7 +127,7 @@ public final class TutorActions {
         icon( Id.THEME_LIGHT,  Glyph.SUN ) ;           icon( Id.THEME_DARK, Glyph.MOON ) ;
         icon( Id.FIRST,        Glyph.FIRST ) ;         icon( Id.LAST, Glyph.LAST ) ;
         icon( Id.PREVIOUS,     Glyph.PREVIOUS ) ;      icon( Id.NEXT, Glyph.NEXT ) ;
-        icon( Id.SLOWER,       Glyph.SLOWER ) ;        icon( Id.FASTER, Glyph.FASTER ) ;
+        icon( Id.SLOWER,       Glyph.PLUS ) ;          icon( Id.FASTER, Glyph.MINUS ) ;      // of the seconds
         icon( Id.SHOW_ORIGINAL, Glyph.REFERENCE ) ;    icon( Id.SHOW_FINAL, Glyph.FINAL ) ;
         follow() ;
         model.addListener( e -> follow() ) ;
@@ -136,12 +148,25 @@ public final class TutorActions {
         a.putValue( Action.SMALL_ICON, Icons.of( max ? Glyph.RESTORE : Glyph.MAXIMIZE ) ) ;
     }
 
+    /** Lists the stages this way, or all again if they are already. */
+    private void list( Listing l ) {
+        model.setListing( model.getListing() == l ? Listing.ALL : l ) ;
+        follow() ;                                // the buttons change even if the list couldn't
+    }
+
     private void follow() {
         boolean open = model.getOpen() != null ;
         Action play = get( Id.PLAY ) ;
         play.putValue( Action.NAME, model.isPlaying() ? "Pause" : "Play" ) ;
         play.putValue( Action.SMALL_ICON, Icons.of( model.isPlaying() ? Glyph.PAUSE : Glyph.PLAY ) ) ;
-        play.setEnabled( model.getStages().size() > 1 ) ;
+        play.setEnabled( model.canPlay() ) ;
+        get( Id.BOOKMARK ).setEnabled( open && model.getShown() == Shown.STAGE ) ;
+        get( Id.BOOKMARK ).putValue( Action.SELECTED_KEY, model.isBookmarked( model.getStage() ) ) ;
+        boolean marked = !model.getBookmarks().isEmpty() ;
+        for( Id id : new Id[]{ Id.BOOKMARKS_ONLY, Id.BOOKMARKS_HIDDEN, Id.DELETE_BOOKMARKED } ) get( id ).setEnabled( marked ) ;
+        get( Id.BOOKMARKS_ONLY )  .putValue( Action.SELECTED_KEY, model.getListing() == Listing.ONLY_BOOKMARKS ) ;
+        get( Id.BOOKMARKS_HIDDEN ).putValue( Action.SELECTED_KEY, model.getListing() == Listing.WITHOUT_BOOKMARKS ) ;
+        get( Id.DELETE_STAGE ).setEnabled( model.getShown() == Shown.STAGE && model.getStages().size() > 1 ) ;
         get( Id.FIRST )   .setEnabled( model.canGoBack() ) ;
         get( Id.PREVIOUS ).setEnabled( model.canGoBack() ) ;
         get( Id.NEXT )    .setEnabled( model.canGoForward() ) ;

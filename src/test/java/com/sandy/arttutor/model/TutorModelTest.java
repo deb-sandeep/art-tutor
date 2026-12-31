@@ -2,6 +2,9 @@ package com.sandy.arttutor.model;
 
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
+import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.io.Stages ;
+import com.sandy.arttutor.io.TutorialFile ;
 import com.sandy.arttutor.io.Workspace.Entry ;
 import com.sandy.arttutor.io.Workspace.State ;
 import org.junit.Before ;
@@ -9,6 +12,7 @@ import org.junit.Test ;
 
 import java.io.File ;
 import java.util.List ;
+import java.util.Set ;
 
 import static org.junit.Assert.* ;
 
@@ -78,6 +82,8 @@ public class TutorModelTest {
     @Test
     public void speeds() {
         assertEquals( 1.5, m.getSecondsPerPicture(), 0 ) ;
+        m.faster() ; m.faster() ;
+        assertEquals( 0.75, m.getSecondsPerPicture(), 0 ) ;
         for( int i = 0; i < 20; i++ ) m.faster() ;
         assertEquals( 0.25, m.getSecondsPerPicture(), 0 ) ;
         assertFalse( m.canSpeed() ) ;
@@ -86,19 +92,118 @@ public class TutorModelTest {
     }
 
     @Test
-    public void pinnedPicture() {
-        assertEquals( "the final painting to begin with", new File( "/t/f.png" ), m.pinnedFile().get() ) ;
-        assertFalse( m.isPinShowing() ) ;
+    public void smallWindows() {
+        assertTrue( m.getPins().isEmpty() ) ;
+        m.setPinShowing( true ) ;
+        assertEquals( "the final painting to begin with", List.of( new File( "/t/f.png" ) ), pinned() ) ;
         m.pin( new Pin( Shown.STAGE, 1 ) ) ;
-        m.next() ;
-        m.next() ;
-        assertTrue( m.isPinShowing() ) ;
-        assertEquals( "stays while the stages change", new File( "/t/2.png" ), m.pinnedFile().get() ) ;
+        m.pin( new Pin( Shown.STAGE, 1 ) ) ;
         m.pin( new Pin( Shown.STAGE, 99 ) ) ;
-        assertEquals( new Pin( Shown.STAGE, 1 ), m.getPin() ) ;
-        m.open( entry( null ), 2, Pin.parse( "REFERENCE:0" ) ) ;
-        assertEquals( new File( "/t/o.png" ), m.pinnedFile().get() ) ;
-        m.open( entry( null ), 0, Pin.parse( "nonsense" ) ) ;
-        assertEquals( "no final painting: the last stage", new File( "/t/3.png" ), m.pinnedFile().get() ) ;
+        m.next() ;
+        assertEquals( "they stay while the stages change", List.of( new File( "/t/f.png" ), new File( "/t/2.png" ), new File( "/t/2.png" ) ), pinned() ) ;
+        List<Integer> ids = List.copyOf( m.getPins().keySet() ) ;
+        m.setPin( ids.get( 1 ), new Pin( Shown.REFERENCE, 0 ) ) ;
+        assertEquals( "only that one", List.of( new File( "/t/f.png" ), new File( "/t/o.png" ), new File( "/t/2.png" ) ), pinned() ) ;
+        m.unpin( ids.get( 0 ) ) ;
+        List<Pin> left = Pin.parseAll( Pin.toText( m.getPins().values() ) ) ;
+        assertEquals( List.of( new Pin( Shown.REFERENCE, 0 ), new Pin( Shown.STAGE, 1 ) ), left ) ;
+        m.unpin( ids.get( 1 ) ) ;
+        m.unpin( ids.get( 2 ) ) ;
+        assertFalse( "the last one closed", m.isPinShowing() ) ;
+        m.open( entry( null ), 2, List.of( Pin.FINAL, new Pin( Shown.STAGE, 0 ) ) ) ;
+        assertEquals( "it has no final painting", List.of( new File( "/t/1.png" ) ), pinned() ) ;
+        m.open( entry( null ), 0, Pin.parseAll( "nonsense;" ) ) ;
+        m.setPinShowing( true ) ;
+        assertEquals( "the last stage instead", List.of( new File( "/t/3.png" ) ), pinned() ) ;
+    }
+
+    private List<File> pinned() {
+        return m.getPins().values().stream().map( p -> m.file( p ).get() ).toList() ;
+    }
+
+    @Test
+    public void bookmarks() {
+        m.toggleBookmark( 0 ) ;
+        m.toggleBookmark( 2 ) ;
+        m.setListing( Listing.ONLY_BOOKMARKS ) ;
+        assertEquals( List.of( 0, 2 ), m.getListed() ) ;
+        m.next() ;
+        assertEquals( "passes over the rest", 2, m.getStage() ) ;
+        assertFalse( m.canGoForward() ) ;
+        m.togglePlay() ;
+        assertEquals( "starts over", 0, m.getStage() ) ;
+        m.next() ;
+        assertFalse( "stops at the last bookmark", m.isPlaying() ) ;
+        m.showStage( 1 ) ;
+        m.previous() ;
+        assertEquals( "from one that isn't listed", 0, m.getStage() ) ;
+        m.toggleBookmark( 0 ) ;
+        assertFalse( "one alone can't be played", m.canPlay() ) ;
+        m.toggleBookmark( 2 ) ;
+        assertEquals( Listing.ALL, m.getListing() ) ;
+        m.toggleBookmark( 1 ) ;
+        assertEquals( "all are listed again", 3, m.getListed().size() ) ;
+    }
+
+    @Test
+    public void bookmarksAreKeptWithTheTutorial() throws Exception {
+        File dir = java.nio.file.Files.createTempDirectory( "marks" ).toFile() ;
+        assertEquals( Set.of(), BookmarkFile.read( dir ) ) ;
+        BookmarkFile.write( dir, Set.of( "3.png", "gone.png" ) ) ;
+        Entry e = entry( null ) ;
+        m.setListing( Listing.ONLY_BOOKMARKS ) ;
+        m.open( new Entry( dir, e.state(), e.title(), e.tutorial(), null ) ) ;
+        assertEquals( List.of( 2 ), m.getBookmarks() ) ;
+        File f = new File( dir, BookmarkFile.NAME ), bak = new File( dir, BookmarkFile.NAME + ".bak" ) ;
+        java.nio.file.Files.writeString( f.toPath(), "{ broken" ) ;
+        m.open( new Entry( dir, e.state(), e.title(), e.tutorial(), null ) ) ;
+        assertEquals( List.of(), m.getBookmarks() ) ;
+        BookmarkFile.write( dir, Set.of( "1.png" ) ) ;
+        assertEquals( Set.of( "1.png" ), BookmarkFile.read( dir ) ) ;
+        assertEquals( "{ broken", java.nio.file.Files.readString( bak.toPath() ) ) ;
+        assertTrue( f.delete() && bak.delete() && dir.delete() ) ;
+    }
+
+    @Test
+    public void hidingBookmarks() {
+        m.toggleBookmark( 1 ) ;
+        m.setListing( Listing.WITHOUT_BOOKMARKS ) ;
+        assertEquals( List.of( 0, 2 ), m.getListed() ) ;
+        m.next() ;
+        assertEquals( 2, m.getStage() ) ;
+        m.toggleBookmark( 0 ) ;
+        m.toggleBookmark( 2 ) ;
+        assertEquals( "never an empty list", 3, m.getListed().size() ) ;
+    }
+
+    @Test
+    public void removingStages() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory( "stages" ) ;
+        Tutorial t = entry( new Picture( "2.png", 9, null ) ).tutorial() ;
+        TutorialFile.write( dir.toFile(), t ) ;
+        for( int i = 1; i <= 3; i++ ) java.nio.file.Files.writeString( dir.resolve( i + ".png" ), "x" ) ;
+        m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
+        m.showStage( 1 ) ;
+        m.toggleBookmark( 1 ) ;
+        m.toggleBookmark( 2 ) ;
+        m.setListing( Listing.ONLY_BOOKMARKS ) ;
+        for( int i = 0; i < 3; i++ ) m.pin( new Pin( Shown.STAGE, i ) ) ;
+        List<String> gone = new java.util.ArrayList<>() ;
+        Stages.Removed r = Stages.remove( dir.toFile(), Set.of( "1.png" ), f -> gone.add( f.getName() ) ) ;
+        m.stagesRemoved( r.tutorial() ) ;
+        assertEquals( List.of( "1.png" ), gone ) ;
+        assertEquals( "the same picture on display", new File( dir.toFile(), "2.png" ), m.displayedFile().get() ) ;
+        assertEquals( List.of( new Pin( Shown.STAGE, 0 ), new Pin( Shown.STAGE, 1 ) ), List.copyOf( m.getPins().values() ) ) ;
+        assertEquals( List.of( 0, 1 ), m.getBookmarks() ) ;
+        r = Stages.remove( dir.toFile(), Set.of( "2.png" ), f -> gone.add( f.getName() ) ) ;
+        m.stagesRemoved( r.tutorial() ) ;
+        assertEquals( "the final painting uses that file", List.of( "1.png" ), gone ) ;
+        assertEquals( "the next one", new File( dir.toFile(), "3.png" ), m.displayedFile().get() ) ;
+        assertEquals( Set.of( "3.png" ), m.getBookmarkedImages() ) ;
+        assertThrows( java.io.IOException.class, () -> Stages.remove( dir.toFile(), Set.of( "3.png" ), f -> gone.add( "all" ) ) ) ;
+        assertEquals( r.tutorial(), TutorialFile.read( dir.toFile() ) ) ;
+        assertEquals( 1, gone.size() ) ;
+        for( File f : dir.toFile().listFiles() ) assertTrue( f.delete() ) ;
+        assertTrue( dir.toFile().delete() ) ;
     }
 }

@@ -85,7 +85,8 @@ public final class FreeSpace {
                : String.format( "%.1f GB", bytes / 1e9 ) ;
     }
 
-    private static boolean trash( File f ) {
+    /** Moves a file or folder to the Trash. @return false if it couldn't be */
+    public static boolean trash( File f ) {
         try {
             return Desktop.getDesktop().moveToTrash( f ) ;
         }

@@ -1,8 +1,10 @@
 package com.sandy.arttutor.ui.display;
 
+import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView.Zone ;
 import com.sandy.arttutor.ui.display.PictureInPicture.Place ;
+import com.sandy.arttutor.ui.display.PictureInPicture.Tool ;
 import com.sandy.arttutor.ui.display.ZoomView.Look ;
 import org.junit.Test ;
 
@@ -13,6 +15,7 @@ import java.awt.Rectangle ;
 import java.awt.event.InputEvent ;
 import java.awt.event.MouseEvent ;
 import java.awt.image.BufferedImage ;
+import java.util.List ;
 
 import static org.junit.Assert.* ;
 
@@ -106,12 +109,33 @@ public class DisplayTest {
 
     // ---------------- Picture in picture ----------------
 
-    private int moved, closed ;
+    private int moved, closed, pressed ;
+    private boolean usable = true ;
+
+    /** A button of its own, which a narrow window keeps while it drops the zoom buttons. */
+    @Test
+    public void ownButtons() {
+        PictureInPicture v = pip( new Place( 0, 0, 0.5 ), 800, 600 ) ;       // 400 × 200
+        click( v, 400 - 4 - 132, 14 ) ;
+        assertEquals( 1, pressed ) ;
+        usable = false ;
+        click( v, 400 - 4 - 132, 14 ) ;
+        assertEquals( "not now", 1, pressed ) ;
+        usable = true ;
+        drag( v, 400 - 4 - 132, 14, 400 - 4 - 102, 34 ) ;
+        assertEquals( "a drag from a button moves the window", new Point( 30, 20 ), v.getLocation() ) ;
+        assertEquals( 1, pressed ) ;
+        v.setBounds( 0, 0, 130, 65 ) ;                 // its own, area, reset, close
+        click( v, 130 - 4 - 84, 14 ) ;
+        assertEquals( 2, pressed ) ;
+    }
+
 
     private PictureInPicture pip( Place p, int w, int h ) {
         JPanel panel = new JPanel( null ) ;
         panel.setSize( w, h ) ;
-        PictureInPicture v = new PictureInPicture( new ImageStore( 0, 2 ), p, () -> moved++, () -> {}, () -> closed++ ) ;
+        PictureInPicture v = new PictureInPicture( new ImageStore( 0, 2 ), p, () -> moved++, () -> {}, () -> closed++,
+                List.of( new Tool( Glyph.FINAL, "Final", () -> usable, () -> pressed++ ) ) ) ;
         v.setImage( PICTURE ) ;
         panel.add( v ) ;
         v.setBounds( p.in( w, h, 2 ) ) ;

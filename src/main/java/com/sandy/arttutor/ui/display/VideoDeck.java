@@ -39,6 +39,7 @@ import java.awt.event.WindowAdapter ;
 import java.awt.event.WindowEvent ;
 import java.awt.image.BufferedImage ;
 import java.io.File ;
+import java.util.List ;
 import java.util.concurrent.atomic.AtomicReference ;
 import java.util.function.Supplier ;
 import java.util.prefs.Preferences ;
@@ -84,7 +85,7 @@ class VideoDeck {
         place  = Prefs.getEnum( prefs, PREF_PLACE, VideoPlace.DISPLAY ) ;
         screen = new ZoomView( store, onLook, null ) ;
         screen.setVisible( false ) ;
-        small  = new PictureInPicture( store, savedPlace(), this::savePlace, () -> {}, this::close ) ;
+        small  = new PictureInPicture( store, savedPlace(), this::savePlace, () -> {}, this::close, List.of() ) ;
         small.setVisible( false ) ;
         small.setOpaque( true ) ;              // it covers all behind it, which then needn't be painted for each picture
         bar    = new VideoBar( controls(), prefs.getDouble( PREF_VOLUME, 1 ), prefs.getBoolean( PREF_PAINTING_ONLY, false ), prefs.getBoolean( PREF_FOLLOW, true ) ) ;
@@ -352,18 +353,11 @@ class VideoDeck {
     }
 
     private PictureInPicture.Place savedPlace() {
-        try {
-            String[] p = prefs.get( PREF_SMALL, "" ).split( "," ) ;
-            return new PictureInPicture.Place( Double.parseDouble( p[0] ), Double.parseDouble( p[1] ), Double.parseDouble( p[2] ) ) ;
-        }
-        catch( RuntimeException e ) {
-            return new PictureInPicture.Place( 0, 1, 0.42 ) ;      // the other corner from the picture's window
-        }
+        return PictureInPicture.Place.parse( prefs.get( PREF_SMALL, "" ), new PictureInPicture.Place( 0, 1, 0.42 ) ) ;     // the other corner from the first picture's
     }
 
     private void savePlace() {
-        PictureInPicture.Place p = small.getPlace() ;
-        prefs.put( PREF_SMALL, p.x() + "," + p.y() + "," + p.width() ) ;
+        prefs.put( PREF_SMALL, small.getPlace().toText() ) ;
         Prefs.flush( prefs ) ;
     }
 
@@ -406,7 +400,7 @@ class VideoDeck {
             case KeyEvent.VK_LEFT  -> seek( time - VideoBar.SKIP ) ;
             case KeyEvent.VK_RIGHT -> seek( time + VideoBar.SKIP ) ;
             case KeyEvent.VK_HOME  -> seek( start ) ;
-            case KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_END, KeyEvent.VK_Z -> { }       // for the stages only
+            case KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_END, KeyEvent.VK_Z, KeyEvent.VK_DELETE, KeyEvent.VK_BACK_SPACE -> { }       // for the stages only
             default -> { return false ; }
         }
         return true ;

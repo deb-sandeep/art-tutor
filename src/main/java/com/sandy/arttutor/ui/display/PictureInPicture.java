@@ -18,6 +18,9 @@ import java.awt.RenderingHints ;
 import java.awt.event.MouseAdapter ;
 import java.awt.event.MouseEvent ;
 import java.awt.geom.Rectangle2D ;
+import java.util.ArrayList ;
+import java.util.List ;
+import java.util.function.BooleanSupplier ;
 
 /**
  * A small picture floating over the one on display, to compare it with. It
@@ -55,27 +58,40 @@ class PictureInPicture extends ZoomView {
             return new Rectangle( (int) Math.round( x * ( panelWidth - w ) ), (int) Math.round( y * ( panelHeight - h ) ), w, h ) ;
         }
 
+        String toText() {
+            return x + "," + y + "," + width ;
+        }
+
+        static Place parse( String text, Place fallback ) {
+            try {
+                String[] p = text.split( "," ) ;
+                return new Place( Double.parseDouble( p[0] ), Double.parseDouble( p[1] ), Double.parseDouble( p[2] ) ) ;
+            }
+            catch( RuntimeException e ) {
+                return fallback ;
+            }
+        }
+
         static Place of( Rectangle r, int panelWidth, int panelHeight ) {
             return new Place( r.x / Math.max( 1.0, panelWidth - r.width ), r.y / Math.max( 1.0, panelHeight - r.height ),
                               r.width / Math.max( 1.0, panelWidth ) ) ;
         }
     }
 
-    private static final int EDGE = 9, BUTTON = 24, BAR = 28, SMALLEST = 130 ;
+    static final int BAR = 28 ;
+    private static final int EDGE = 9, BUTTON = 24, SMALLEST = 130 ;
 
-    private enum Button {
-        AREA( Glyph.CROP, "Zoom to an area: drag a box over it" ),
-        ZOOM_OUT( Glyph.ZOOM_OUT, "Zoom out" ), ZOOM_IN( Glyph.ZOOM_IN, "Zoom in" ), RESET( Glyph.RESET, "Reset view" ), CLOSE( Glyph.CLOSE, "Close" ) ;
+    /** A button in the bar. @param on whether it can be pressed now */
+    record Tool( Glyph glyph, String label, BooleanSupplier on, Runnable press ) {}
 
-        final Glyph  glyph ;
-        final String label ;
-
-        Button( Glyph glyph, String label ) {
-            this.glyph = glyph ;
-            this.label = label ;
-        }
-    }
-
+    private final List<Tool> own ;
+    private final Tool area  = new Tool( Glyph.CROP,     "Zoom to an area: drag a box over it", () -> true, () -> setSelecting( !isSelecting() ) ),
+                       out   = new Tool( Glyph.ZOOM_OUT, "Zoom out",   () -> getLook().zoom() > 1,   () -> zoom( -1 ) ),
+                       in    = new Tool( Glyph.ZOOM_IN,  "Zoom in",    () -> getLook().zoom() < MAX, () -> zoom( 1 ) ),
+                       reset = new Tool( Glyph.RESET,    "Reset view", () -> getLook().zoom() > 1,   () -> setLook( Look.WHOLE ) ),
+                       close = new Tool( Glyph.CLOSE,    "Close",      () -> true, () -> PictureInPicture.this.onClose.run() ) ;
+    private String label = "" ;
+    private Tool   pressed ;                   // the button under a press that hasn't become a drag
     private final Runnable onMoved, onClose ;
     private Place     place ;
     private boolean   hovered ;
@@ -87,9 +103,11 @@ class PictureInPicture extends ZoomView {
      * @param onMoved called when the user has moved or resized it
      * @param onLook  called when the user has zoomed or moved the picture in it
      * @param onClose called when its close button is pressed
+     * @param own     buttons of its own, before those every small window has
      */
-    PictureInPicture( ImageStore store, Place place, Runnable onMoved, Runnable onLook, Runnable onClose ) {
+    PictureInPicture( ImageStore store, Place place, Runnable onMoved, Runnable onLook, Runnable onClose, List<Tool> own ) {
         super( store, onLook, null ) ;             // an area drawn on it is zoomed to
+        this.own     = own ;
         this.place   = place ;
         this.onMoved = onMoved ;
         this.onClose = onClose ;
@@ -97,12 +115,14 @@ class PictureInPicture extends ZoomView {
             @Override
             public void mousePressed( MouseEvent e ) {
                 if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 ) return ;
-                Button b = button( e.getPoint() ) ;
-                if( b != null ) {
-                    press( b ) ;
-                    return ;
+                if( getParent().getComponentZOrder( PictureInPicture.this ) > 0 ) {
+                    getParent().setComponentZOrder( PictureInPicture.this, 0 ) ;      // to the front
+                    getParent().repaint() ;
                 }
+                Tool b = button( e.getPoint() ) ;
+                pressed = b ;
                 setEdges( e.getPoint() ) ;
+                if( b != null ) zoneX = zoneY = 0 ;
                 if( ( canPan() || isSelecting() ) && pansFrom( e.getPoint() ) ) return ;       // the picture moves, not the window
                 from = onPanel( e ) ;
                 was  = getBounds() ;
@@ -112,6 +132,8 @@ class PictureInPicture extends ZoomView {
             public void mouseDragged( MouseEvent e ) {
                 if( from == null ) return ;
                 Point p = onPanel( e ) ;
+                if( pressed != null && p.distance( from ) < 5 ) return ;
+                pressed = null ;                      // the bar was meant, not the button
                 drag( p.x - from.x, p.y - from.y ) ;
             }
 
@@ -120,13 +142,15 @@ class PictureInPicture extends ZoomView {
                 if( from == null ) return ;
                 boolean changed = !was.equals( getBounds() ) ;
                 from = null ;
+                if( pressed != null && pressed.on().getAsBoolean() ) pressed.press().run() ;
+                pressed = null ;
                 if( changed ) PictureInPicture.this.onMoved.run() ;
             }
 
             @Override
             public void mouseMoved( MouseEvent e ) {
                 setEdges( e.getPoint() ) ;
-                Button b = button( e.getPoint() ) ;
+                Tool b = button( e.getPoint() ) ;
                 boolean inside = pansFrom( e.getPoint() ) ;
                 if( isSelecting() && inside ) {
                     setCursor( Cursor.getPredefinedCursor( Cursor.CROSSHAIR_CURSOR ) ) ;
@@ -134,7 +158,7 @@ class PictureInPicture extends ZoomView {
                 }
                 boolean hand = b != null || canPan() && inside ;
                 setCursor( Cursor.getPredefinedCursor( hand ? Cursor.HAND_CURSOR : cursor() ) ) ;
-                setToolTipText( b == null ? null : b.label ) ;
+                setToolTipText( b == null ? null : b.label() ) ;
             }
 
             @Override public void mouseEntered( MouseEvent e ) { hovered = true ;  repaint() ; }
@@ -148,24 +172,39 @@ class PictureInPicture extends ZoomView {
         return place ;
     }
 
-    private void press( Button b ) {
-        switch( b ) {
-            case AREA     -> setSelecting( !isSelecting() ) ;
-            case ZOOM_OUT -> zoom( -1 ) ;
-            case ZOOM_IN  -> zoom( 1 ) ;
-            case RESET    -> setLook( Look.WHOLE ) ;
-            case CLOSE    -> onClose.run() ;
-        }
+    /** Clear of the bar. */
+    @Override
+    protected int markTop() {
+        return hovered ? BAR : 0 ;
+    }
+
+    /** Names what it shows, in the bar. */
+    void setLabel( String s ) {
+        label = s ;
+        repaint() ;
+    }
+
+    /** The buttons there is room for. A narrow window does without those that are also on the wheel and the right-click menu. */
+    private List<Tool> tools() {
+        int room = ( getWidth() - 8 ) / BUTTON - 1 ;
+        List<Tool> l = new ArrayList<>( own.subList( 0, Math.min( own.size(), room ) ) ) ;
+        room -= l.size() ;
+        if( room >= 1 ) l.add( area ) ;
+        if( room >= 4 ) l.addAll( List.of( out, in ) ) ;
+        if( room >= 2 ) l.add( reset ) ;
+        l.add( close ) ;
+        return l ;
     }
 
     /** The button under a point; null for none. */
-    private Button button( Point p ) {
-        for( Button b : Button.values() ) if( box( b ).contains( p ) ) return b ;
+    private Tool button( Point p ) {
+        List<Tool> l = tools() ;
+        for( int i = 0; i < l.size(); i++ ) if( box( i, l.size() ).contains( p ) ) return l.get( i ) ;
         return null ;
     }
 
-    private Rectangle box( Button b ) {
-        return new Rectangle( getWidth() - 4 - BUTTON * ( Button.values().length - b.ordinal() ), 2, BUTTON, BUTTON ) ;
+    private Rectangle box( int i, int of ) {
+        return new Rectangle( getWidth() - 4 - BUTTON * ( of - i ), 2, BUTTON, BUTTON ) ;
     }
 
     /** Away from the bar and the edges, which are for the window. */
@@ -241,18 +280,22 @@ class PictureInPicture extends ZoomView {
         if( hovered ) {
             g.setColor( new Color( 0, 0, 0, 165 ) ) ;
             g.fillRect( 0, 0, getWidth(), BAR ) ;
-            for( Button b : Button.values() ) {
-                boolean on = b == Button.CLOSE || b == Button.AREA || ( b == Button.ZOOM_IN ? getLook().zoom() < MAX : getLook().zoom() > 1 ) ;
-                g.setComposite( AlphaComposite.SrcOver.derive( on ? 1f : 0.35f ) ) ;
-                Rectangle c = box( b ) ;
-                Icons.of( b.glyph, Color.WHITE ).paintIcon( this, g, c.x + 4, c.y + 4 ) ;
+            List<Tool> l = tools() ;
+            for( int i = 0; i < l.size(); i++ ) {
+                g.setComposite( AlphaComposite.SrcOver.derive( l.get( i ).on().getAsBoolean() ? 1f : 0.35f ) ) ;
+                Rectangle c = box( i, l.size() ) ;
+                Icons.of( l.get( i ).glyph(), Color.WHITE ).paintIcon( this, g, c.x + 4, c.y + 4 ) ;
             }
             g.setComposite( AlphaComposite.SrcOver ) ;
-            if( getWidth() > 190 ) {
-                g.setRenderingHint( RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON ) ;
-                g.setFont( UIManager.getFont( "Label.font" ) ) ;
-                g.setColor( Color.WHITE ) ;
-                g.drawString( Math.round( getLook().zoom() * 100 ) + "%", 10, 19 ) ;
+            g.setRenderingHint( RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON ) ;
+            g.setFont( UIManager.getFont( "Label.font" ) ) ;
+            g.setColor( Color.WHITE ) ;
+            String zoom = Math.round( getLook().zoom() * 100 ) + "%" ;
+            int room = box( 0, l.size() ).x - 16 ;
+            for( String s : label.isEmpty() ? new String[]{ zoom } : getLook().zoom() > 1 ? new String[]{ label + " · " + zoom, zoom } : new String[]{ label } ) {
+                if( g.getFontMetrics().stringWidth( s ) > room ) continue ;
+                g.drawString( s, 10, 19 ) ;
+                break ;
             }
         }
         g.dispose() ;

@@ -65,7 +65,7 @@ public class PictureView extends JComponent {
     private File          file ;
     private Overlay       overlay ;
     private Zone          zone = Zone.ALL ;
-    private boolean       chosen, hovered ;
+    private boolean       chosen, hovered, marked ;
     private Runnable      onClick ;
     private boolean       moving ;
     private VolatileImage onCard ;             // the moving picture, in the graphics card's memory
@@ -160,6 +160,18 @@ public class PictureView extends JComponent {
         return zone ;
     }
 
+    /** Marks the picture as bookmarked. */
+    public void setMarked( boolean b ) {
+        if( b == marked ) return ;
+        marked = b ;
+        repaint() ;
+    }
+
+    /** How far down the bookmark's ribbon hangs from. */
+    protected int markTop() {
+        return 0 ;
+    }
+
     /** Outlines the picture. */
     public void setChosen( boolean b ) {
         chosen = b ;
@@ -223,6 +235,8 @@ public class PictureView extends JComponent {
             else         o.drawImage( image, 0, 0, w, h, null ) ;
             if( overlay != null ) overlay.paint( o, w, h ) ;
             o.dispose() ;
+            Rectangle seen = r.intersection( new Rectangle( getSize() ) ) ;
+            if( marked ) Ribbon.paint( g, seen.x + seen.width, seen.y + markTop(), 16 ) ;
             if( chosen || hovered && onClick != null ) {
                 g.setColor( UiKeys.color( chosen ? UiKeys.CHOSEN : UiKeys.HOVER ) ) ;
                 g.setStroke( new BasicStroke( OUTLINE ) ) ;

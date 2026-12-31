@@ -16,6 +16,7 @@
 - The video plays from any stage: in the display, a small window, or its own window for another screen
 - Free up space: archive, uncropped frames and video to the Trash
 - Video files already on the computer; frames of the video shown during the download
+- Several small picture windows, with the grid; bookmarks; deleting stages
 - Pinch to zoom; zoom and pan inside the picture-in-picture window
 
 ## Ideas

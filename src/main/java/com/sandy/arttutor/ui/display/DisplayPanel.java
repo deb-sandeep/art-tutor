@@ -1,7 +1,6 @@
 package com.sandy.arttutor.ui.display;
 
 import com.sandy.arttutor.core.TimeCode ;
-import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
@@ -33,6 +32,7 @@ import java.awt.BorderLayout ;
 import java.awt.Dimension ;
 import java.awt.FlowLayout ;
 import java.awt.Graphics ;
+import java.awt.GridLayout ;
 import java.awt.Point ;
 import java.util.prefs.Preferences ;
 
@@ -42,11 +42,11 @@ public class DisplayPanel extends SectionPanel {
     private static final int AHEAD = 3 ;   // pictures read in advance, so that fast play keeps up
 
     private final Preferences prefs = Preferences.userNodeForPackage( DisplayPanel.class ) ;
-    private static final String PREF_PIP = "pictureInPicture", PREF_STRIP = "filmStripHeight",
-            PREF_LOOK = "look", PREF_PIP_LOOK = "pictureInPictureLook", PREF_PAN = "pan", PREF_ZONES = "zones" ;
+    private static final String PREF_STRIP = "filmStripHeight",
+            PREF_LOOK = "look", PREF_PAN = "pan", PREF_TOOLBAR = "toolbar", PREF_ZONES = "zones" ;
     private static final int    MARGIN = 12 ;
 
-    private final PictureInPicture pip ;
+    private final PipDeck      pips ;
     private final FilmStrip    strip ;
     private final UserSplit    split ;
     private int                stripHeight ;
@@ -62,7 +62,7 @@ public class DisplayPanel extends SectionPanel {
     private GridOptions        grid ;
 
     private final VideoDeck    video ;
-    private final JPanel       easel, stageBar, bars = new JPanel( new BorderLayout() ) ;
+    private final JPanel       easel, toolbar, stageBar, bars = new JPanel( new BorderLayout() ) ;
 
     public DisplayPanel( TutorModel model, TutorActions actions, ImageStore store ) {
         super( "Display" ) ;
@@ -70,25 +70,13 @@ public class DisplayPanel extends SectionPanel {
         this.store = store ;
         this.actions = actions ;
         grid  = GridOptions.load( prefs ) ;
-        strip = new FilmStrip( model, () -> video().play() ) ;
+        strip = new FilmStrip( model, () -> video().play(), () -> actions.get( Id.DELETE_STAGE ).actionPerformed( null ) ) ;
 
         view = new ZoomView( store, this::lookChanged, this::setZone ) ;
         view.setOverlay( ( g, w, h ) -> grid.paint( g, w, h ) ) ;
         view.setMessage( "Choose a tutorial on the left, or make a new one" ) ;
 
         gridControls = new GridControls( grid, this::setGrid ) ;
-        String[] place = prefs.get( PREF_PIP, "" ).split( "," ) ;
-        PictureInPicture.Place p = PictureInPicture.Place.DEFAULT ;
-        try {
-            p = new PictureInPicture.Place( Double.parseDouble( place[0] ), Double.parseDouble( place[1] ), Double.parseDouble( place[2] ) ) ;
-        }
-        catch( RuntimeException ignored ) {
-            // never moved yet
-        }
-        pip = new PictureInPicture( store, p, this::savePlace, this::pipLookChanged, () -> model.setPinShowing( false ) ) ;
-        pip.setName( "picture" ) ;
-        pip.setVisible( false ) ;
-        pip.setComponentPopupMenu( pipMenu( model ) ) ;
         JPopupMenu keep = new JPopupMenu() ;
         keep.add( actions.get( Id.PIN_DISPLAYED ) ) ;
         keep.add( actions.get( Id.PLAY_VIDEO ) ) ;
@@ -108,9 +96,8 @@ public class DisplayPanel extends SectionPanel {
                 if( video.screen().getParent() == this ) video.screen().setBounds( view.getBounds() ) ;
                 PictureInPicture small = video.small() ;
                 small.setBounds( small.getPlace().in( getWidth(), getHeight(), small.aspect() ) ) ;
-                pip.setBounds( pip.getPlace().in( getWidth(), getHeight(), pip.aspect() ) ) ;
+                if( pips != null ) pips.layOut( getWidth(), getHeight() ) ;
             }
-
 
             @Override
             protected void paintComponent( Graphics g ) {
@@ -120,7 +107,6 @@ public class DisplayPanel extends SectionPanel {
         } ;
         easel.setMinimumSize( new Dimension( 200, 120 ) ) ;
         easel.add( video.small() ) ;              // first, so on top
-        easel.add( pip ) ;
         easel.add( view ) ;
         easel.add( video.screen() ) ;             // only one of the two is visible
         java.awt.event.MouseAdapter focus = new java.awt.event.MouseAdapter() {
@@ -129,6 +115,8 @@ public class DisplayPanel extends SectionPanel {
                 requestFocusInWindow() ;          // the player's keys work again after typing in the grid settings
             }
         } ;
+        pips = new PipDeck( model, store, prefs, easel, view::getZone, ( g, w, h ) -> grid.paint( g, w, h ), focus,
+                            () -> video.isIn( VideoPlace.SMALL ) ? video.small().getPlace() : null ) ;
         easel.addMouseListener( focus ) ;
         view.addMouseListener( focus ) ;
         video.screen().addMouseListener( focus ) ;
@@ -140,6 +128,14 @@ public class DisplayPanel extends SectionPanel {
         stageBar = transport( actions ) ;
         bars.add( stageBar ) ;
         south.add( bars, BorderLayout.NORTH ) ;
+        JPanel marks = new JPanel( new GridLayout( 2, 2, 2, 2 ) ) ;
+        marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARK ) ), Glyph.BOOKMARK ) ) ;
+        marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_ONLY ) ), Glyph.BOOKMARKS_ONLY ) ) ;
+        marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_HIDDEN ) ), Glyph.HIDE ) ) ;
+        marks.add( button( actions, Id.DELETE_BOOKMARKED, Glyph.TRASH ) ) ;
+        JPanel side = new JPanel( new FlowLayout( FlowLayout.CENTER, 6, 4 ) ) ;
+        side.add( marks ) ;
+        south.add( side, BorderLayout.WEST ) ;
         south.add( strip, BorderLayout.CENTER ) ;
 
         stripHeight = Math.max( FilmStrip.MIN_HEIGHT, prefs.getInt( PREF_STRIP, FilmStrip.DEFAULT_HEIGHT ) ) ;
@@ -151,7 +147,11 @@ public class DisplayPanel extends SectionPanel {
             }
         } ) ;
         JPanel body = new JPanel( new BorderLayout() ) ;
-        body.add( toolbar(), BorderLayout.NORTH ) ;
+        toolbar = toolbar() ;
+        toolbar.setVisible( prefs.getBoolean( PREF_TOOLBAR, true ) ) ;
+        actions.get( Id.TOOLBAR ).putValue( javax.swing.Action.SELECTED_KEY, toolbar.isVisible() ) ;
+        addHeaderControl( Icons.iconOnly( new JToggleButton( actions.get( Id.TOOLBAR ) ), Glyph.TOOLBAR ) ) ;
+        body.add( toolbar, BorderLayout.NORTH ) ;
         body.add( split, BorderLayout.CENTER ) ;
         setBody( body ) ;
         setMinimumSize( new Dimension( 420, 300 ) ) ;
@@ -161,15 +161,11 @@ public class DisplayPanel extends SectionPanel {
                 view.setSelecting( false ) ;
                 showZone( Zone.parse( prefs.node( PREF_ZONES ).get( zoneKey(), "" ) ) ) ;
                 view.setLook( opened ? ZoomView.Look.WHOLE : ZoomView.Look.parse( saved ) ) ;       // the first one opens as it was left
-                pip.setLook( opened ? ZoomView.Look.WHOLE : ZoomView.Look.parse( prefs.get( PREF_PIP_LOOK, "" ) ) ) ;
                 opened = true ;
             }
             else if( e instanceof TutorEvent.PictureChanged ) showPicture() ;
+            else if( e instanceof TutorEvent.BookmarksChanged ) showMark() ;
             else if( e instanceof TutorEvent.PlaybackChanged ) showSpeed() ;
-            else if( e instanceof TutorEvent.PinChanged c ) {
-                if( c.showing() ) pip.setFile( model.pinnedFile().orElse( null ) ) ;
-                pip.setVisible( c.showing() && model.pinnedFile().isPresent() ) ;
-            }
         } ) ;
         showSpeed() ;
         view.setPanning( prefs.getBoolean( PREF_PAN, true ) ) ;
@@ -179,7 +175,7 @@ public class DisplayPanel extends SectionPanel {
         getActionMap().put( "stopSelecting", new AbstractAction() {
             @Override
             public void actionPerformed( java.awt.event.ActionEvent e ) {
-                if( pip.isSelecting() )                      pip.setSelecting( false ) ;
+                if( pips.stopChoosing() )                    return ;
                 else if( video.stopChoosing() )              return ;
                 else if( view.isSelecting() )                view.setSelecting( false ) ;
                 else if( !video.isIn( VideoPlace.WINDOW ) ) video.close() ;
@@ -213,6 +209,7 @@ public class DisplayPanel extends SectionPanel {
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.FOCUS_ZONE ) ), Glyph.CROP ) ) ;
         t.add( Box.createHorizontalStrut( 14 ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.PIP ) ), Glyph.PICTURE_IN_PICTURE ) ) ;
+        t.add( button( actions, Id.PIN_DISPLAYED, Glyph.ADD_PICTURE ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.GRID ) ), Glyph.GRID ) ) ;
         t.add( Box.createHorizontalStrut( 6 ) ) ;
         t.add( gridControls ) ;
@@ -239,6 +236,13 @@ public class DisplayPanel extends SectionPanel {
 
     public void zoom( int steps )  { onShow().zoom( steps ) ; }
     public void resetView()        { onShow().setLook( ZoomView.Look.WHOLE ) ; }
+
+    public void toggleToolbar() {
+        toolbar.setVisible( !toolbar.isVisible() ) ;
+        actions.get( Id.TOOLBAR ).putValue( javax.swing.Action.SELECTED_KEY, toolbar.isVisible() ) ;
+        prefs.putBoolean( PREF_TOOLBAR, toolbar.isVisible() ) ;
+        Prefs.flush( prefs ) ;
+    }
 
     public void togglePan() {
         boolean on = !view.isPanning() ;
@@ -314,13 +318,13 @@ public class DisplayPanel extends SectionPanel {
         Prefs.flush( prefs ) ;
         showZone( z ) ;
         view.setLook( ZoomView.Look.WHOLE ) ;
-        pip.setLook( ZoomView.Look.WHOLE ) ;
+        pips.resetViews() ;
         showTitle() ;
     }
 
     private void showZone( Zone z ) {
         view.setZone( z ) ;
-        pip.setZone( z ) ;
+        pips.setZone( z ) ;
         video.followZone() ;                    // the same part, to compare like with like
     }
 
@@ -338,34 +342,6 @@ public class DisplayPanel extends SectionPanel {
         actions.get( Id.PAN ).putValue( javax.swing.Action.SELECTED_KEY, view.isPanning() ) ;
         prefs.put( PREF_LOOK, view.getLook().toText() ) ;
         prefs.putBoolean( PREF_PAN, view.isPanning() ) ;
-    }
-
-    private void pipLookChanged() {
-        prefs.put( PREF_PIP_LOOK, pip.getLook().toText() ) ;
-    }
-
-    /** What to show in the small window, from the window itself. */
-    private JPopupMenu pipMenu( TutorModel model ) {
-        JPopupMenu m = new JPopupMenu() ;
-        javax.swing.JMenuItem original = m.add( "Original" ) ;
-        original.addActionListener( e -> model.pin( new Pin( Shown.REFERENCE, 0 ) ) ) ;
-        model.addListener( e -> { if( e instanceof TutorEvent.TutorialOpened ) original.setVisible( model.picture( Shown.REFERENCE ).isPresent() ) ; } ) ;
-        m.add( "Final painting" ).addActionListener( e -> model.pin( Pin.FINAL ) ) ;
-        m.add( "Current stage" ) .addActionListener( e -> model.pin( new Pin( Shown.STAGE, model.getStage() ) ) ) ;
-        m.addSeparator() ;
-        m.add( "Zoom to an area…" ).addActionListener( e -> pip.setSelecting( true ) ) ;
-        m.add( "Zoom in" )       .addActionListener( e -> pip.zoom( 1 ) ) ;
-        m.add( "Zoom out" )      .addActionListener( e -> pip.zoom( -1 ) ) ;
-        m.add( "Reset view" )    .addActionListener( e -> pip.setLook( ZoomView.Look.WHOLE ) ) ;
-        m.addSeparator() ;
-        m.add( "Close" )         .addActionListener( e -> model.setPinShowing( false ) ) ;
-        return m ;
-    }
-
-    private void savePlace() {
-        PictureInPicture.Place p = pip.getPlace() ;
-        prefs.put( PREF_PIP, p.x() + "," + p.y() + "," + p.width() ) ;
-        Prefs.flush( prefs ) ;
     }
 
     /** The strip keeps the height the user gave it, as far as it fits, when the window is resized. */
@@ -394,11 +370,11 @@ public class DisplayPanel extends SectionPanel {
         p.add( button( actions, Id.NEXT, Glyph.NEXT ) ) ;
         p.add( button( actions, Id.LAST, Glyph.LAST ) ) ;
         p.add( Box.createHorizontalStrut( 18 ) ) ;
-        p.add( button( actions, Id.SLOWER, Glyph.SLOWER ) ) ;
+        p.add( button( actions, Id.FASTER, Glyph.MINUS ) ) ;
         speed.setHorizontalAlignment( JLabel.CENTER ) ;
         speed.setPreferredSize( new Dimension( 116, speed.getFontMetrics( speed.getFont() ).getHeight() ) ) ;
         p.add( speed ) ;
-        p.add( button( actions, Id.FASTER, Glyph.FASTER ) ) ;
+        p.add( button( actions, Id.SLOWER, Glyph.PLUS ) ) ;
         return p ;
     }
 
@@ -415,7 +391,7 @@ public class DisplayPanel extends SectionPanel {
         grid.save( prefs ) ;
         Prefs.flush( prefs ) ;
         gridControls.show( g ) ;
-        view.repaint() ;
+        easel.repaint() ;
     }
 
     private void showPicture() {
@@ -425,9 +401,14 @@ public class DisplayPanel extends SectionPanel {
             return ;
         }
         view.setFile( model.displayedFile().orElse( null ) ) ;
+        showMark() ;
         showTitle() ;
-        int i = model.getStage(), n = model.getStages().size() ;
-        for( int k = 1; k <= AHEAD && i + k < n; k++ ) store.prepare( model.getOpen().file( model.getStages().get( i + k ) ) ) ;
+        model.getListed().stream().filter( i -> i > model.getStage() ).limit( AHEAD )
+             .forEach( i -> store.prepare( model.getOpen().file( model.getStages().get( i ) ) ) ) ;
+    }
+
+    private void showMark() {
+        view.setMarked( model.getShown() == Shown.STAGE && model.isBookmarked( model.getStage() ) ) ;
     }
 
     private void showTitle() {

@@ -31,7 +31,8 @@ public final class Icons {
     public enum Glyph {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
         CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
-        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, SLOWER, FASTER, REFERENCE, FINAL, PICTURE_IN_PICTURE, WINDOWS,
+        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, MINUS, PLUS, REFERENCE, FINAL, PICTURE_IN_PICTURE, ADD_PICTURE, WINDOWS,
+        BOOKMARK, BOOKMARKS_ONLY, HIDE, TRASH, TOOLBAR,
         ZOOM_IN, ZOOM_OUT, PAN
     }
 
@@ -264,6 +265,34 @@ public final class Icons {
                 g.draw( new Rectangle2D.Double( 1.5, 5.5, 9, 8 ) ) ;
                 polyline( g, 5, 5, 5, 2.5, 14.5, 2.5, 14.5, 10.5, 11, 10.5 ) ;
                 break ;
+            case ADD_PICTURE:     // a window with a plus
+                g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;
+                plus( g, 8, 8, 2.8 ) ;
+                break ;
+            case HIDE:            // an eye crossed out
+                g.draw( new java.awt.geom.QuadCurve2D.Double( 1.5, 8, 8, 1.5, 14.5, 8 ) ) ;
+                g.draw( new java.awt.geom.QuadCurve2D.Double( 1.5, 8, 8, 14.5, 14.5, 8 ) ) ;
+                g.draw( new Ellipse2D.Double( 6.2, 6.2, 3.6, 3.6 ) ) ;
+                g.draw( new Line2D.Double( 3, 13.5, 13, 2.5 ) ) ;
+                break ;
+            case TRASH:
+                g.draw( new Line2D.Double( 2.5, 4, 13.5, 4 ) ) ;
+                polyline( g, 6, 4, 6, 2, 10, 2, 10, 4 ) ;
+                polyline( g, 4, 4, 4.7, 14, 11.3, 14, 12, 4 ) ;
+                g.draw( new Line2D.Double( 6.8, 6.8, 6.8, 11.3 ) ) ;
+                g.draw( new Line2D.Double( 9.2, 6.8, 9.2, 11.3 ) ) ;
+                break ;
+            case TOOLBAR:         // a window with a row of buttons
+                g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;
+                g.draw( new Line2D.Double( 1.5, 6.8, 14.5, 6.8 ) ) ;
+                for( double x : new double[]{ 3.6, 6.4, 9.2 } ) g.fill( new Ellipse2D.Double( x, 4, 1.4, 1.4 ) ) ;
+                break ;
+            case BOOKMARK:
+                polyline( g, 4.5, 2.5, 11.5, 2.5, 11.5, 13.5, 8, 10.3, 4.5, 13.5, 4.5, 2.5 ) ;
+                break ;
+            case BOOKMARKS_ONLY:  // a funnel
+                polyline( g, 2, 3, 14, 3, 9.5, 8.5, 9.5, 13.5, 6.5, 11.8, 6.5, 8.5, 2, 3 ) ;
+                break ;
             case PLAY:
                 fillShape( g, 4, 2.5, 13.5, 8, 4, 13.5 ) ;
                 break ;
@@ -285,10 +314,10 @@ public final class Icons {
                 g.draw( new Line2D.Double( 13, 3, 13, 13 ) ) ;
                 fillShape( g, 3, 3, 10.5, 8, 3, 13 ) ;
                 break ;
-            case SLOWER:
+            case MINUS:
                 g.draw( new Line2D.Double( 3.5, 8, 12.5, 8 ) ) ;
                 break ;
-            case FASTER:
+            case PLUS:
                 plus( g, 8, 8, 4.5 ) ;
                 break ;
             case REFERENCE:       // a photo: frame, hills and sun

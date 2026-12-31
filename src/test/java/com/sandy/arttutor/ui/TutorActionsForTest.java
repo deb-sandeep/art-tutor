@@ -12,10 +12,9 @@ public final class TutorActionsForTest {
 
     private TutorActionsForTest() {}
 
-    public static DisplayPanel displayPanel() {
+    public static DisplayPanel displayPanel( TutorModel model ) {
         ThemeManager themes = new ThemeManager() ;
         themes.install() ;
-        TutorModel model = new TutorModel() ;
         TutorActions.Host nowhere = (TutorActions.Host) Proxy.newProxyInstance( TutorActionsForTest.class.getClassLoader(),
                 new Class<?>[]{ TutorActions.Host.class }, ( p, m, a ) -> null ) ;
         return new DisplayPanel( model, new TutorActions( model, themes, nowhere ), new ImageStore( 0, 4 ) ) ;

@@ -38,9 +38,9 @@ public class PaintingsPanel extends SectionPanel {
         for( Shown s : new Shown[]{ Shown.REFERENCE, Shown.FINAL } ) {
             PictureView v = new PictureView( store ) ;
             v.setOnClick( () -> model.show( s ) ) ;
-            v.setToolTipText( "Show in the display panel; click again to go back to the stage. Right-click for picture-in-picture." ) ;
+            v.setToolTipText( "Show in the display panel; click again to go back to the stage. Right-click to open it in a small window." ) ;
             JPopupMenu menu = new JPopupMenu() ;
-            menu.add( "Show in picture-in-picture" ).addActionListener( e -> model.pin( new Pin( s, 0 ) ) ) ;
+            menu.add( "Open in a small window" ).addActionListener( e -> model.pin( new Pin( s, 0 ) ) ) ;
             v.setComponentPopupMenu( menu ) ;
             JLabel l = new JLabel( s.title() ) ;
             l.putClientProperty( FlatClientProperties.STYLE_CLASS, "small" ) ;

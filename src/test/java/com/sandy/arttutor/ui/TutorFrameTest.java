@@ -3,6 +3,7 @@ package com.sandy.arttutor.ui;
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
 import com.sandy.arttutor.io.TutorialFile ;
+import com.sandy.arttutor.model.Listing ;
 import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
@@ -110,7 +111,8 @@ public class TutorFrameTest {
         drag( 120 ) ;
         double share = share() ;
         run( () -> { model.showStage( 1 ) ; model.faster() ; model.faster() ; frame.togglePane( Pane.LIBRARY ) ;
-                      model.pin( new Pin( Shown.STAGE, 2 ) ) ; frame.zoom( 3 ) ; } ) ;
+                      model.pin( new Pin( Shown.STAGE, 2 ) ) ; model.pin( new Pin( Shown.STAGE, 0 ) ) ; frame.zoom( 3 ) ;
+                      model.toggleBookmark( 0 ) ; model.toggleBookmark( 1 ) ; model.setListing( Listing.ONLY_BOOKMARKS ) ; } ) ;
         drag( stripSplit(), 0, -90 ) ;
         String look = look() ;
         int strip = stripHeight() ;
@@ -124,7 +126,9 @@ public class TutorFrameTest {
         assertEquals( speed, model.getSecondsPerPicture(), 0 ) ;
         assertFalse( "tutorials still hidden", panes().isSeen( Pane.LIBRARY ) ) ;
         assertTrue( model.isPinShowing() ) ;
-        assertEquals( new Pin( Shown.STAGE, 2 ), model.getPin() ) ;
+        assertEquals( List.of( new Pin( Shown.STAGE, 2 ), new Pin( Shown.STAGE, 0 ) ), List.copyOf( model.getPins().values() ) ) ;
+        assertEquals( List.of( 0, 1 ), model.getListed() ) ;
+        run( () -> model.setListing( Listing.ALL ) ) ;
         assertEquals( look, look() ) ;
         assertEquals( strip, stripHeight(), 2 ) ;
         run( frame::resetView ) ;

@@ -1,5 +1,9 @@
 package com.sandy.arttutor.ui;
 
+import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.model.Listing ;
+import com.sandy.arttutor.io.Stages ;
+import com.sandy.arttutor.core.TimeCode ;
 import com.sandy.arttutor.io.Workspace ;
 import com.sandy.arttutor.io.Workspace.Entry ;
 import com.sandy.arttutor.io.Workspace.State ;
@@ -34,6 +38,10 @@ import java.awt.event.WindowAdapter ;
 import java.awt.event.WindowEvent ;
 import java.io.File ;
 import java.io.IOException ;
+import java.util.stream.Collectors ;
+import java.util.function.Predicate ;
+import java.util.Set ;
+import java.util.List ;
 import java.util.prefs.Preferences ;
 
 /**
@@ -59,7 +67,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     private static final String PREF_WORKSPACE = "workspace", PREF_TUTORIAL = "tutorial",
             PREF_BOUNDS = "bounds", PREF_MAXIMIZED = "maximized",
             PREF_SPEED = "secondsPerPicture", PREF_STAGES = "stages",
-            PREF_PIP = "pictureInPicture", PREF_PINS = "pins" ;
+            PREF_PIP = "pictureInPicture", PREF_LISTING = "listing", PREF_PINS = "pins" ;
 
     private final Preferences    prefs = Preferences.userNodeForPackage( TutorFrame.class ) ;
     private final TutorModel     model ;
@@ -83,6 +91,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         themes.addListener( t -> panes.themeChanged() ) ;
         model.setSecondsPerPicture( prefs.getDouble( PREF_SPEED, model.getSecondsPerPicture() ) ) ;
         model.setPinShowing( prefs.getBoolean( PREF_PIP, false ) ) ;
+        model.setListing( Prefs.getEnum( prefs, PREF_LISTING, Listing.ALL ) ) ;
         new Player( model ) ;
         PlayerKeys.install( this, actions, display::videoKey ) ;
 
@@ -97,6 +106,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
                 setTitle( o.entry() == null ? APP_NAME : o.entry().title() + " — " + APP_NAME ) ;
                 display.requestFocusInWindow() ;
             }
+            if( e instanceof TutorEvent.BookmarksChanged b && b.edited() ) saveBookmarks() ;
             saveSoon.restart() ;
         } ) ;
         // Saved shortly after every change, not only on exit, so that nothing is lost if the app is stopped
@@ -155,10 +165,10 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         else model.getTutorials().stream().filter( t -> t.state() == State.READY ).findFirst().ifPresent( this::open ) ;
     }
 
-    /** Opens a tutorial at the stage it was last left at, with the picture that was pinned. */
+    /** Opens a tutorial at the stage it was last left at, with its small windows. */
     private void open( Entry e ) {
         String key = Prefs.key( e.folder() ) ;
-        model.open( e, prefs.node( PREF_STAGES ).getInt( key, 0 ), Pin.parse( prefs.node( PREF_PINS ).get( key, "" ) ) ) ;
+        model.open( e, prefs.node( PREF_STAGES ).getInt( key, 0 ), Pin.parseAll( prefs.node( PREF_PINS ).get( key, "" ) ) ) ;
     }
 
     private void setWorkspace( File root ) {
@@ -263,6 +273,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     @Override public void toggleZone()               { display.toggleZone() ; }
     @Override public void toggleVideo()              { display.toggleVideo() ; }
     @Override public void placeVideo( VideoPlace p ) { display.placeVideo( p ) ; }
+    @Override public void toggleToolbar()            { display.toggleToolbar() ; }
     @Override public void togglePan()                { display.togglePan() ; }
     @Override public void showAllPanes()             { panes.showAll() ; }
 
@@ -286,10 +297,50 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         System.exit( 0 ) ;
     }
 
+    @Override
+    public void deleteStages( List<Integer> stages ) {
+        if( model.getOpen() == null || stages.isEmpty() ) return ;
+        model.pause() ;
+        if( stages.size() >= model.getStages().size() ) {
+            JOptionPane.showMessageDialog( this, "A tutorial needs at least one stage, so they can't all be deleted.", APP_NAME, JOptionPane.INFORMATION_MESSAGE ) ;
+            return ;
+        }
+        String what = stages.size() == 1 ? "the stage at " + TimeCode.label( model.getStages().get( stages.get( 0 ) ).time() ) : "the " + stages.size() + " bookmarked stages" ;
+        String then = stages.size() == 1 ? "Its picture goes to the Trash." : "Their pictures go to the Trash." ;
+        Object[] options = { "Delete", "Cancel" } ;
+        int a = JOptionPane.showOptionDialog( this, "Delete " + what + " from this tutorial?\n" + then, "Delete", JOptionPane.OK_CANCEL_OPTION,
+                                              JOptionPane.WARNING_MESSAGE, null, options, options[1] ) ;
+        if( a == 0 ) removeStages( stages, FreeSpace::trash ) ;
+    }
+
+    void removeStages( List<Integer> stages, Predicate<File> trash ) {
+        Set<String> images = stages.stream().map( i -> model.getStages().get( i ).image() ).collect( Collectors.toSet() ) ;
+        try {
+            Stages.Removed r = Stages.remove( model.getOpen().folder(), images, trash ) ;
+            model.stagesRemoved( r.tutorial() ) ;
+            model.refresh() ;                     // the list says how many there are
+            if( !r.kept().isEmpty() ) JOptionPane.showMessageDialog( this, "Deleted, but these pictures couldn't be moved to the Trash and are still in the folder:\n"
+                    + r.kept().stream().map( File::getName ).collect( Collectors.joining( ", " ) ), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
+        }
+        catch( IOException e ) {
+            JOptionPane.showMessageDialog( this, "Could not delete: " + e.getMessage(), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
+        }
+    }
+
+    private void saveBookmarks() {
+        try {
+            BookmarkFile.write( model.getOpen().folder(), model.getBookmarkedImages() ) ;
+        }
+        catch( IOException e ) {
+            JOptionPane.showMessageDialog( this, "Could not save the bookmarks: " + e.getMessage(), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
+        }
+    }
+
     private void savePreferences() {
         saveSoon.stop() ;
         panes.save( prefs ) ;
         prefs.putBoolean( PREF_PIP, model.isPinShowing() ) ;
+        prefs.put( PREF_LISTING, model.getListing().name() ) ;
         prefs.putDouble( PREF_SPEED, model.getSecondsPerPicture() ) ;
         boolean max = ( getExtendedState() & MAXIMIZED_BOTH ) == MAXIMIZED_BOTH ;
         prefs.putBoolean( PREF_MAXIMIZED, max ) ;
@@ -297,7 +348,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         if( model.getOpen() != null ) {
             prefs.put( PREF_TUTORIAL, model.getOpen().folder().getPath() ) ;
             prefs.node( PREF_STAGES ).putInt( Prefs.key( model.getOpen().folder() ), model.getStage() ) ;
-            prefs.node( PREF_PINS ).put( Prefs.key( model.getOpen().folder() ), model.getPin().toText() ) ;
+            prefs.node( PREF_PINS ).put( Prefs.key( model.getOpen().folder() ), Pin.toText( model.getPins().values() ) ) ;
         }
         Prefs.flush( prefs ) ;
     }

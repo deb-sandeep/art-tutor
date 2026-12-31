@@ -1,5 +1,9 @@
 package com.sandy.arttutor.ui.display;
 
+import com.sandy.arttutor.core.Tutorial ;
+import com.sandy.arttutor.io.Workspace.Entry ;
+import com.sandy.arttutor.io.Workspace.State ;
+import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.ui.TutorActionsForTest ;
 import org.junit.Test ;
 
@@ -7,6 +11,8 @@ import javax.swing.SwingUtilities ;
 import java.awt.Component ;
 import java.awt.Container ;
 import java.awt.Point ;
+import java.io.File ;
+import java.util.List ;
 
 import static org.junit.Assert.* ;
 
@@ -14,12 +20,15 @@ public class DisplayPinchTest {
 
     @Test
     public void zoomsThePictureUnderThePointer() throws Exception {
+        TutorModel model = new TutorModel() ;
         SwingUtilities.invokeAndWait( () -> {
-            DisplayPanel d = TutorActionsForTest.displayPanel() ;
+            DisplayPanel d = TutorActionsForTest.displayPanel( model ) ;
+            model.open( new Entry( new File( "/t" ), State.READY, "T", new Tutorial( "T", null, null, null, List.of( new Tutorial.Picture( "1.png", 1, null ) ) ), null ) ) ;
+            model.setPinShowing( true ) ;
             d.setSize( 900, 700 ) ;
             layOut( d ) ;
             ZoomView large = find( d, ZoomView.class ), small = named( d, "picture" ) ;
-            small.setVisible( true ) ;
+            assertTrue( small.isVisible() ) ;
             d.pinch( 1.5, SwingUtilities.convertPoint( small, new Point( 40, 40 ), d ) ) ;
             assertEquals( 1.5, small.getLook().zoom(), 1e-6 ) ;
             assertEquals( 1, large.getLook().zoom(), 0 ) ;
