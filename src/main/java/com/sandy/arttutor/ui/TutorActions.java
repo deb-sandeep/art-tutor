@@ -1,0 +1,147 @@
+package com.sandy.arttutor.ui;
+
+import com.sandy.arttutor.model.TutorModel ;
+import com.sandy.arttutor.ui.common.Icons ;
+import com.sandy.arttutor.ui.common.Icons.Glyph ;
+import com.sandy.arttutor.ui.theme.ThemeManager ;
+import com.sandy.arttutor.ui.theme.ThemeManager.Theme ;
+
+import javax.swing.AbstractAction ;
+import javax.swing.Action ;
+import javax.swing.KeyStroke ;
+import java.awt.Toolkit ;
+import java.awt.GraphicsEnvironment ;
+import java.awt.event.ActionEvent ;
+import java.awt.event.InputEvent ;
+import java.awt.event.KeyEvent ;
+import java.util.EnumMap ;
+import java.util.Map ;
+
+/**
+ * Every user command as one shared Action, so that its menu item and button
+ * are always in step. The player's plain keys (Space, arrows, G …) are not
+ * accelerators, which would also fire while typing a number: see
+ * {@link PlayerKeys}. They are named in the descriptions instead.
+ */
+public final class TutorActions {
+
+    public enum Id {
+        NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, EXIT,
+        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, MAXIMIZE_DISPLAY, GRID,
+        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL,
+        ABOUT
+    }
+
+    /** What the actions need from the main window. */
+    public interface Host {
+        void newTutorial() ;
+        void openWorkspace() ;
+        void openTutorialFolder() ;
+        void reveal() ;
+        void toggleLibrary() ;
+        void togglePaintings() ;
+        void toggleMaximized() ;
+        void toggleGrid() ;
+        void requestExit() ;
+        void showAbout() ;
+    }
+
+    private static final int MENU  = GraphicsEnvironment.isHeadless() ? InputEvent.META_DOWN_MASK
+                                                                      : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() ;
+    private static final int SHIFT = InputEvent.SHIFT_DOWN_MASK ;
+
+    private final Map<Id, Action> actions = new EnumMap<>( Id.class ) ;
+    private final TutorModel      model ;
+
+    public TutorActions( TutorModel model, ThemeManager themes, Host host ) {
+        this.model = model ;
+        define( Id.NEW_TUTORIAL,   "New tutorial…",          key( KeyEvent.VK_N, MENU ),         host::newTutorial, "Make a tutorial from a YouTube video" ) ;
+        define( Id.OPEN_WORKSPACE, "Open workspace…",        key( KeyEvent.VK_O, MENU | SHIFT ), host::openWorkspace, "Choose the folder that holds your tutorials folder" ) ;
+        define( Id.OPEN_TUTORIAL,  "Open tutorial folder…",  key( KeyEvent.VK_O, MENU ),         host::openTutorialFolder, "Open one tutorial, wherever it is" ) ;
+        define( Id.REFRESH,        "Refresh list",           key( KeyEvent.VK_R, MENU ),         model::refresh, "Look at the workspace's folders again" ) ;
+        define( Id.REVEAL,         "Show in Finder",         null,                               host::reveal, "Show the open tutorial's folder" ) ;
+        define( Id.EXIT,           "Exit",                   key( KeyEvent.VK_Q, MENU ),         host::requestExit, null ) ;
+
+        define( Id.THEME_LIGHT, "Light", null, () -> themes.setTheme( Theme.LIGHT ), null ) ;
+        define( Id.THEME_DARK,  "Dark",  null, () -> themes.setTheme( Theme.DARK ), null ) ;
+        followTheme( themes.getTheme() ) ;
+        themes.addListener( this::followTheme ) ;
+        define( Id.LIBRARY,          "Tutorials",        key( KeyEvent.VK_1, MENU ), host::toggleLibrary, "Show or hide the list of tutorials" ) ;
+        define( Id.PAINTINGS,        "Paintings",        key( KeyEvent.VK_2, MENU ), host::togglePaintings, "Show or hide the original and final painting" ) ;
+        define( Id.MAXIMIZE_DISPLAY, "Maximize display", key( KeyEvent.VK_ENTER, MENU | SHIFT ), host::toggleMaximized, null ) ;
+        define( Id.GRID,             "Grid",             null, host::toggleGrid, "Show or hide the grid (G)" ) ;
+
+        define( Id.PLAY,     "Play",             null, model::togglePlay, "Space" ) ;
+        define( Id.FIRST,    "Rewind to start",  null, model::first,      "Home" ) ;
+        define( Id.PREVIOUS, "Previous stage",   null, model::previous,   "Left arrow" ) ;
+        define( Id.NEXT,     "Next stage",       null, model::next,       "Right arrow" ) ;
+        define( Id.LAST,     "Go to end",        null, model::last,       "End" ) ;
+        define( Id.SLOWER,   "Slower",           null, model::slower,     "Down arrow" ) ;
+        define( Id.FASTER,   "Faster",           null, model::faster,     "Up arrow" ) ;
+        define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( com.sandy.arttutor.model.Shown.REFERENCE ), "O; again to go back to the stage" ) ;
+        define( Id.SHOW_FINAL,    "Show final painting", null, () -> model.show( com.sandy.arttutor.model.Shown.FINAL ),     "F; again to go back to the stage" ) ;
+        define( Id.ABOUT, "About Art Tutor", null, host::showAbout, null ) ;
+
+        icon( Id.NEW_TUTORIAL, Glyph.NEW_FILE ) ;      icon( Id.OPEN_WORKSPACE, Glyph.OPEN_FOLDER ) ;
+        icon( Id.THEME_LIGHT,  Glyph.SUN ) ;           icon( Id.THEME_DARK, Glyph.MOON ) ;
+        icon( Id.FIRST,        Glyph.FIRST ) ;         icon( Id.LAST, Glyph.LAST ) ;
+        icon( Id.PREVIOUS,     Glyph.PREVIOUS ) ;      icon( Id.NEXT, Glyph.NEXT ) ;
+        icon( Id.SLOWER,       Glyph.SLOWER ) ;        icon( Id.FASTER, Glyph.FASTER ) ;
+        icon( Id.SHOW_ORIGINAL, Glyph.REFERENCE ) ;    icon( Id.SHOW_FINAL, Glyph.FINAL ) ;
+        showMaximized( false ) ;
+        follow() ;
+        model.addListener( e -> follow() ) ;
+    }
+
+    public Action get( Id id ) {
+        return actions.get( id ) ;
+    }
+
+    void showMaximized( boolean maximized ) {
+        Action a = get( Id.MAXIMIZE_DISPLAY ) ;
+        a.putValue( Action.NAME, maximized ? "Restore panels" : "Maximize display" ) ;
+        a.putValue( Action.SMALL_ICON, Icons.of( maximized ? Glyph.UNMAXIMIZE : Glyph.MAXIMIZE ) ) ;
+    }
+
+    private void follow() {
+        boolean open = model.getOpen() != null ;
+        Action play = get( Id.PLAY ) ;
+        play.putValue( Action.NAME, model.isPlaying() ? "Pause" : "Play" ) ;
+        play.putValue( Action.SMALL_ICON, Icons.of( model.isPlaying() ? Glyph.PAUSE : Glyph.PLAY ) ) ;
+        play.setEnabled( model.getStages().size() > 1 ) ;
+        get( Id.FIRST )   .setEnabled( model.canGoBack() ) ;
+        get( Id.PREVIOUS ).setEnabled( model.canGoBack() ) ;
+        get( Id.NEXT )    .setEnabled( model.canGoForward() ) ;
+        get( Id.LAST )    .setEnabled( model.canGoForward() ) ;
+        get( Id.SLOWER )  .setEnabled( model.canSlow() ) ;
+        get( Id.FASTER )  .setEnabled( model.canSpeed() ) ;
+        get( Id.REVEAL )  .setEnabled( open ) ;
+        get( Id.SHOW_ORIGINAL ).setEnabled( model.picture( com.sandy.arttutor.model.Shown.REFERENCE ).isPresent() ) ;
+        get( Id.SHOW_FINAL )   .setEnabled( model.picture( com.sandy.arttutor.model.Shown.FINAL ).isPresent() ) ;
+    }
+
+    private void followTheme( Theme t ) {
+        get( Id.THEME_LIGHT ).putValue( Action.SELECTED_KEY, t == Theme.LIGHT ) ;
+        get( Id.THEME_DARK ) .putValue( Action.SELECTED_KEY, t == Theme.DARK ) ;
+    }
+
+    private void icon( Id id, Glyph g ) {
+        Icons.withIcon( get( id ), g ) ;
+    }
+
+    private void define( Id id, String name, KeyStroke accel, Runnable body, String description ) {
+        Action a = new AbstractAction( name ) {
+            @Override
+            public void actionPerformed( ActionEvent e ) {
+                body.run() ;
+            }
+        } ;
+        if( accel != null )       a.putValue( Action.ACCELERATOR_KEY, accel ) ;
+        if( description != null ) a.putValue( Action.SHORT_DESCRIPTION, description ) ;
+        actions.put( id, a ) ;
+    }
+
+    private static KeyStroke key( int code, int modifiers ) {
+        return KeyStroke.getKeyStroke( code, modifiers ) ;
+    }
+}

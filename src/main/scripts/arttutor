@@ -1,0 +1,11 @@
+#!/bin/bash
+
+#
+# Launches Art Tutor from an unpacked distribution (lib/ next to this script).
+# Optional argument: a workspace folder, or one tutorial's folder.
+#
+
+SCRIPTDIR=$(cd "$(dirname "$0")" && pwd)
+
+java -Xdock:name="Art Tutor" -Xmx2g \
+     -classpath "$SCRIPTDIR/lib/*" com.sandy.arttutor.ArtTutorMain "$@"

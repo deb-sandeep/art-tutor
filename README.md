@@ -1,0 +1,60 @@
+# Art Tutor
+
+A desktop app for learning to paint from YouTube tutorials. It turns a video
+into a set of clean, cropped, straightened pictures of the painting at each
+stage, and shows them beside the original and the finished painting.
+
+Java 17, Swing with FlatLaf. Making tutorials needs `yt-dlp` and `ffmpeg`
+(`brew install yt-dlp ffmpeg`); looking at them needs neither.
+
+## Run
+
+    art                      # the last workspace and tutorial
+    art ~/projects/watercolor                        # a workspace
+    art ~/projects/watercolor/tutorials/lighthouse   # one tutorial
+
+`art-deploy-app` builds and installs it to `~/softwares/bin/ArtTutor-1.0`.
+From the source: `mvn package`, then unpack `target/ArtTutor-1.0-bin.tar.gz`
+and run its `arttutor` script. `mvn test` runs the tests.
+
+## Looking at a tutorial
+
+| Key | |
+|---|---|
+| Space | Play / pause |
+| ← → | Previous / next stage |
+| Home, End | First / last stage |
+| ↑ ↓ | Faster / slower (5 s to 0.25 s per picture) |
+| O, F | Show the original / final painting; again to go back to the stage |
+| G | Grid on / off; its colour and number of squares are in the display's header |
+| ⇧⌘↩ | Display over the whole window |
+
+## Making a tutorial (⌘N)
+
+1. **Video**: paste the link, look it up, check the title and folder name.
+2. **Download**: best quality, then a scan with one small frame every 5 seconds.
+3. **Frames**: click the ones to keep; mark the original (O) and the final
+   painting (F). A frame with a hand in it can be moved by 0.2 s or 1 s.
+4. **Crop**: drag the corners to the painting in one stage; the app follows
+   the paper through the others and marks any it is unsure of.
+5. **Create**.
+
+The wizard can be closed at any point. An unfinished tutorial stays in the
+list; click it to carry on.
+
+## Files
+
+    <workspace>/tutorials/<name>/
+        tutorial.json      title, source, and each picture's file, time and crop
+        frames/            the cropped pictures
+        frames-original/   uncropped frames, if you chose to keep them
+        source/            the video
+
+While it is being made a tutorial has a `draft.json` and a hidden `.work`
+folder instead. Other folders in the workspace are left alone.
+
+## Code
+
+`core` (geometry, times, the tutorial) ← `io`, `image`, `media` ← `create`
+(drafts, following the paper, building) ← `model` ← `ui`.
+See [docs/milestones.md](docs/milestones.md) for what is done and what might come next.
