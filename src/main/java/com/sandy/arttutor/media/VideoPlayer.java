@@ -21,7 +21,8 @@ import java.util.concurrent.CountDownLatch ;
  * Plays a video file with its sound. ffmpeg decodes both, whatever the
  * format, into two pipes; the sound card sets the pace and pictures that
  * would be late are left out. Jumping to another moment starts afresh from
- * there. The listener is called on background threads.
+ * there. At another speed ffmpeg stretches both, keeping voices at their
+ * pitch, and the clock counts seconds of playing rather than of video. The listener is called on background threads.
  */
 public final class VideoPlayer {
 
@@ -40,7 +41,7 @@ public final class VideoPlayer {
     private final int        width, height ;
     private final double     fps ;
     private final Listener   listener ;
-    private volatile double  volume = 1 ;
+    private volatile double  volume = 1, speed = 1 ;
     private Run              run ;
 
     /** @param maxWidth pictures wider than this are made smaller */
@@ -73,6 +74,11 @@ public final class VideoPlayer {
         volume = Math.max( 0, Math.min( 1, v ) ) ;
     }
 
+    /** @param s 0.25–2, 1 for normal; from the next {@link #play} on */
+    public void setSpeed( double s ) {
+        speed = Math.max( 0.25, Math.min( 2, s ) ) ;
+    }
+
     /** Ends playing; no more calls to the listener are started for it. */
     public synchronized void stop() {
         if( run != null ) run.stop() ;
@@ -81,7 +87,7 @@ public final class VideoPlayer {
 
     /** One stretch of playing, from a moment on. */
     private final class Run {
-        private final double         from ;
+        private final double         from, pace = speed, rate = Math.min( MAX_FPS, fps * pace ) ;   // rate: pictures per second of playing
         private final CountDownLatch firstPicture = new CountDownLatch( 1 ) ;
         private volatile boolean     stopped ;
         private Process              pictures, sound ;
@@ -162,13 +168,13 @@ public final class VideoPlayer {
         private void showPictures() {
             int n = 0 ;
             try {
-                Process p = open( true, "-an", "-sn", "-vf", String.format( Locale.ROOT, "fps=%.5f,scale=%d:%d", fps, width, height ),
+                Process p = open( true, "-an", "-sn", "-vf", String.format( Locale.ROOT, "setpts=PTS/%.3f,fps=%.5f,scale=%d:%d", pace, rate, width, height ),
                                   "-f", "rawvideo", "-pix_fmt", "bgr0" ) ;
                 DataInputStream in = new DataInputStream( p.getInputStream() ) ;
                 byte[] raw = new byte[width * height * 4] ;
                 while( !stopped ) {
                     in.readFully( raw ) ;
-                    double t = n / fps ;
+                    double t = n / rate ;
                     if( n == 0 ) {
                         show( raw, from ) ;
                         synchronized( this ) {
@@ -177,14 +183,14 @@ public final class VideoPlayer {
                         }
                         firstPicture.countDown() ;
                     }
-                    else if( waitFor( t ) && clock() - t < LATE ) show( raw, from + t ) ;
+                    else if( waitFor( t ) && clock() - t < LATE ) show( raw, from + t * pace ) ;
                     n++ ;
                 }
             }
             catch( IOException e ) {
                 if( stopped ) return ;
                 if( n > 0 ) {
-                    waitFor( n / fps ) ;                  // the last picture has its time too
+                    waitFor( n / rate ) ;                  // the last picture has its time too
                     if( !stopped ) listener.ended( null ) ;
                 }
                 else listener.ended( e instanceof EOFException ? "This part of the video can't be played" : e.getMessage() ) ;
@@ -221,7 +227,7 @@ public final class VideoPlayer {
         private void playSound() {
             SourceDataLine l = null ;
             try {
-                Process p = open( false, "-vn", "-sn", "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0",
+                Process p = open( false, "-vn", "-sn", "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0" + tempo( pace ),
                                   "-ac", "2", "-ar", String.valueOf( RATE ), "-f", "s16le" ) ;
                 InputStream in = p.getInputStream() ;
                 byte[] b = new byte[RATE * BYTES / 25] ;
@@ -264,6 +270,12 @@ public final class VideoPlayer {
                 if( p != null ) Tools.end( p ) ;
             }
         }
+    }
+
+    /** The filters that change the sound's speed; one of them halves it at most. */
+    static String tempo( double pace ) {
+        if( pace == 1 ) return "" ;
+        return pace < 0.5 ? ",atempo=0.5" + tempo( pace / 0.5 ) : String.format( Locale.ROOT, ",atempo=%.3f", pace ) ;
     }
 
     /** Scales 16 bit samples in place; the ear hears loudness by ratio, so the setting is squared. */

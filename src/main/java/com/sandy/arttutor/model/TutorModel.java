@@ -191,6 +191,11 @@ public final class TutorModel {
                 .filter( i -> l == Listing.ALL || isBookmarked( i ) == ( l == Listing.ONLY_BOOKMARKS ) ).boxed().toList() ;
     }
 
+    /** The listed stages' times in the video. */
+    public List<Double> getListedTimes() {
+        return getListed().stream().map( i -> getStages().get( i ).time() ).toList() ;
+    }
+
     private void move( int by ) {
         int i = shown == Shown.STAGE ? step( stage, by ) : stage ;
         if( i >= 0 ) showStage( i ) ;

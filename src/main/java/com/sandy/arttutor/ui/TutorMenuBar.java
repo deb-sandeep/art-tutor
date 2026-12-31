@@ -34,6 +34,9 @@ class TutorMenuBar extends JMenuBar {
         view.add( actions.get( Id.SHOW_ALL ) ) ;
         view.addSeparator() ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.TOOLBAR ) ) ) ;
+        JMenu frames = new JMenu( "Frames" ) ;
+        for( Id id : new Id[]{ Id.FRAMES_RIGHT, Id.FRAMES_BOTTOM, Id.FRAMES_LEFT, Id.FRAMES_TOP } ) frames.add( new JRadioButtonMenuItem( actions.get( id ) ) ) ;
+        view.add( frames ) ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.GRID ) ) ) ;
         view.add( new JCheckBoxMenuItem( actions.get( Id.PIP ) ) ) ;
         view.add( actions.get( Id.PIN_DISPLAYED ) ) ;

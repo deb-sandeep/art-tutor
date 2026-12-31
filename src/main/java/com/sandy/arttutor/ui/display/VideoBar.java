@@ -26,9 +26,12 @@ class VideoBar extends JPanel {
         void seek( double time ) ;
         void skip( double by ) ;
         void restart() ;
+        void nextFrame() ;
         void setVolume( double v ) ;
+        void changeSpeed( int steps ) ;
         void setPaintingOnly( boolean b ) ;
         void setFollowing( boolean b ) ;
+        void setStopping( boolean b ) ;
     }
 
     static final double SKIP = 10 ;
@@ -36,18 +39,25 @@ class VideoBar extends JPanel {
 
     private final JButton play  = new JButton() ;
     private final JSlider place = new JSlider( 0, 1, 0 ), loud = new JSlider( 0, 100, 100 ) ;
-    private final JLabel  time  = new JLabel() ;
+    private final JLabel  time  = new JLabel(), speed = new JLabel( "1×", JLabel.CENTER ) ;
     private final JToggleButton only = new JToggleButton( "Painting only" ) ;
-    private final JToggleButton follow = new JToggleButton( "Follow stages" ) ;
+    private final JToggleButton follow = new JToggleButton( "Follow stages" ), stop = new JToggleButton( "Stop at frames" ) ;
     private double  duration ;
     private boolean showing ;                   // the slider is following the video, not the user
 
-    VideoBar( Control c, double volume, boolean paintingOnly, boolean following ) {
+    VideoBar( Control c, double volume, boolean paintingOnly, boolean following, boolean stopping ) {
         setLayout( new BorderLayout( 8, 4 ) ) ;
         setBorder( BorderFactory.createEmptyBorder( 4, 10, 6, 10 ) ) ;
         JButton restart = Icons.iconOnly( new JButton(), Glyph.FIRST ) ;
         restart.setToolTipText( "Back to where it started (Home)" ) ;
         restart.addActionListener( e -> c.restart() ) ;
+        JButton next = Icons.iconOnly( new JButton(), Glyph.NEXT_FRAME ) ;
+        next.setToolTipText( "Jump to the next frame in the list (N)" ) ;
+        next.addActionListener( e -> c.nextFrame() ) ;
+        stop.setFocusable( false ) ;
+        stop.setSelected( stopping ) ;
+        stop.setToolTipText( "Pause each time the video reaches the next frame in the list; Play goes on to the one after" ) ;
+        stop.addActionListener( e -> c.setStopping( stop.isSelected() ) ) ;
         play.setFocusable( false ) ;
         play.setToolTipText( "Space" ) ;
         play.addActionListener( e -> c.togglePlay() ) ;
@@ -77,13 +87,29 @@ class VideoBar extends JPanel {
         follow.setToolTipText( "Go to a stage's moment when you choose it. Turn off to leave the video where it is." ) ;
         follow.addActionListener( e -> c.setFollowing( follow.isSelected() ) ) ;
         add( place, BorderLayout.CENTER ) ;
-        add( time, BorderLayout.EAST ) ;
+        JPanel right = new JPanel() ;
+        right.setLayout( new BoxLayout( right, BoxLayout.X_AXIS ) ) ;
+        JButton slower = Icons.iconOnly( new JButton(), Glyph.MINUS ), faster = Icons.iconOnly( new JButton(), Glyph.PLUS ) ;
+        slower.setToolTipText( "Slower (Down arrow)" ) ;
+        slower.addActionListener( e -> c.changeSpeed( -1 ) ) ;
+        faster.setToolTipText( "Faster (Up arrow)" ) ;
+        faster.addActionListener( e -> c.changeSpeed( 1 ) ) ;
+        Dimension s = new Dimension( speed.getFontMetrics( speed.getFont() ).stringWidth( "0.00×" ) + 4, 20 ) ;
+        speed.setPreferredSize( s ) ;
+        speed.setMinimumSize( s ) ;
+        speed.setMaximumSize( s ) ;
+        speed.setToolTipText( "Speed" ) ;
+        for( JComponent x : new JComponent[]{ time, slower, speed, faster, new JLabel( "Volume" ), loud } ) {
+            right.add( x ) ;
+            right.add( Box.createHorizontalStrut( 6 ) ) ;
+        }
+        add( right, BorderLayout.EAST ) ;
         JPanel row = new JPanel() ;
         row.setLayout( new BoxLayout( row, BoxLayout.X_AXIS ) ) ;
         row.add( Box.createHorizontalGlue() ) ;
-        for( JComponent x : new JComponent[]{ restart, skip( "−10 s", c, -SKIP ), play, skip( "+10 s", c, SKIP ), only, follow, new JLabel( "Volume" ), loud } ) {
+        for( JComponent x : new JComponent[]{ restart, skip( "−10 s", c, -SKIP ), play, skip( "+10 s", c, SKIP ), next, stop, only, follow } ) {
             row.add( x ) ;
-            row.add( Box.createHorizontalStrut( x == follow ? 14 : 6 ) ) ;
+            row.add( Box.createHorizontalStrut( x == next ? 14 : 6 ) ) ;
         }
         row.add( Box.createHorizontalGlue() ) ;
         add( row, BorderLayout.SOUTH ) ;
@@ -106,6 +132,10 @@ class VideoBar extends JPanel {
         time.setPreferredSize( d ) ;
         time.setMinimumSize( d ) ;
         time.setMaximumSize( d ) ;
+    }
+
+    void setSpeed( double s ) {
+        speed.setText( ( s == Math.rint( s ) ? String.valueOf( (int) s ) : String.valueOf( s ) ) + "×" ) ;
     }
 
     /** @param b true if the stages are on display at the same time */

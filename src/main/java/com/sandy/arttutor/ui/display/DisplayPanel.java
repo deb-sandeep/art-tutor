@@ -32,23 +32,25 @@ import java.awt.BorderLayout ;
 import java.awt.Dimension ;
 import java.awt.FlowLayout ;
 import java.awt.Graphics ;
+import java.awt.GridBagLayout ;
 import java.awt.Point ;
 import java.util.prefs.Preferences ;
 
-/** The picture on display, large, with its grid; with the film strip and the player's controls on its right. */
+/** The picture on display, large, with its grid; with the film strip and the player's controls on one side of it. */
 public class DisplayPanel extends SectionPanel {
 
     private static final int AHEAD = 3 ;   // pictures read in advance, so that fast play keeps up
 
     private final Preferences prefs = Preferences.userNodeForPackage( DisplayPanel.class ) ;
-    private static final String PREF_STRIP = "filmStripWidth",
+    private static final String PREF_WIDTH = "filmStripWidth", PREF_HEIGHT = "filmStripHeight", PREF_FRAMES = "framesPlace",
             PREF_LOOK = "look", PREF_PAN = "pan", PREF_TOOLBAR = "toolbar", PREF_ZONES = "zones" ;
     private static final int    MARGIN = 12 ;
 
     private final PipDeck      pips ;
     private final FilmStrip    strip ;
     private final UserSplit    split ;
-    private int                stripWidth ;
+    private int                stripWidth, stripHeight ;     // in a column, and with its controls in a row
+    private FramesPlace        framesPlace ;
     private final String       saved = prefs.get( PREF_LOOK, "" ) ;   // read before the view reports its first look
     private boolean            opened ;
     private final TutorModel   model ;
@@ -61,7 +63,7 @@ public class DisplayPanel extends SectionPanel {
     private GridOptions        grid ;
 
     private final VideoDeck    video ;
-    private final JPanel       easel, toolbar, stageBar, videoRow = new JPanel( new BorderLayout() ) ;
+    private final JPanel       easel, toolbar, stageBar, controls, frames, videoRow = new JPanel( new BorderLayout() ) ;
 
     public DisplayPanel( TutorModel model, TutorActions actions, ImageStore store ) {
         super( "Display" ) ;
@@ -81,7 +83,7 @@ public class DisplayPanel extends SectionPanel {
         keep.add( actions.get( Id.PLAY_VIDEO ) ) ;
         view.setComponentPopupMenu( keep ) ;
 
-        video = new VideoDeck( model, store, prefs, view::getZone, this::lookChanged, this::arrangeVideo ) ;
+        video = new VideoDeck( model, store, prefs, view::getZone, this::lookChanged, this::arrangeVideo, strip::setVideoTime ) ;
 
         easel = new JPanel( null ) {
             @Override
@@ -124,25 +126,33 @@ public class DisplayPanel extends SectionPanel {
         video.small().setComponentPopupMenu( videoMenu() ) ;
 
         stageBar = transport( actions ) ;
-        JPanel marks = new JPanel( new FlowLayout( FlowLayout.CENTER, 4, 4 ) ) ;
+        JPanel marks = new JPanel( new FlowLayout( FlowLayout.CENTER, 1, 4 ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARK ) ), Glyph.BOOKMARK ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_ONLY ) ), Glyph.BOOKMARKS_ONLY ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_HIDDEN ) ), Glyph.HIDE ) ) ;
         marks.add( button( actions, Id.DELETE_BOOKMARKED, Glyph.TRASH ) ) ;
-        JPanel controls = new JPanel( new BorderLayout() ) ;
-        controls.add( stageBar, BorderLayout.NORTH ) ;
-        controls.add( marks, BorderLayout.SOUTH ) ;
-        JPanel frames = new JPanel( new BorderLayout() ) ;
-        frames.setMinimumSize( new Dimension( FilmStrip.MIN_WIDTH, 100 ) ) ;
-        frames.add( strip, BorderLayout.CENTER ) ;
-        frames.add( controls, BorderLayout.SOUTH ) ;
+        JPopupMenu sides = new JPopupMenu() ;
+        for( Id id : new Id[]{ Id.FRAMES_RIGHT, Id.FRAMES_BOTTOM, Id.FRAMES_LEFT, Id.FRAMES_TOP } ) sides.add( new JRadioButtonMenuItem( actions.get( id ) ) ) ;
+        JButton side = Icons.iconOnly( new JButton(), Glyph.FRAMES_PLACE ) ;
+        side.setToolTipText( "Which side of the picture the frames are on" ) ;
+        side.addActionListener( e -> sides.show( side, 0, side.getHeight() ) ) ;
+        marks.add( side ) ;
+        JPanel rows = new JPanel( new BorderLayout() ) ;
+        rows.add( stageBar, BorderLayout.NORTH ) ;
+        rows.add( marks, BorderLayout.SOUTH ) ;
+        controls = new JPanel( new GridBagLayout() ) ;     // keeps them in the middle
+        controls.add( rows ) ;
+        frames = new JPanel( new BorderLayout() ) ;
 
-        stripWidth = Math.max( FilmStrip.MIN_WIDTH, prefs.getInt( PREF_STRIP, FilmStrip.DEFAULT_WIDTH ) ) ;
-        split = new UserSplit( easel, frames, this::saveStripWidth ) ;
+        stripWidth  = Math.max( FilmStrip.MIN_WIDTH,  prefs.getInt( PREF_WIDTH,  FilmStrip.DEFAULT_WIDTH ) ) ;
+        stripHeight = Math.max( FilmStrip.MIN_HEIGHT, prefs.getInt( PREF_HEIGHT, FilmStrip.DEFAULT_HEIGHT ) ) ;
+        framesPlace = Prefs.getEnum( prefs, PREF_FRAMES, FramesPlace.RIGHT ) ;
+        split = new UserSplit( easel, frames, this::saveStripSize ) ;
+        arrangeFrames() ;
         split.addComponentListener( new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized( java.awt.event.ComponentEvent e ) {
-                applyStripWidth() ;
+                applyStripSize() ;
             }
         } ) ;
         JPanel body = new JPanel( new BorderLayout() ) ;
@@ -343,16 +353,49 @@ public class DisplayPanel extends SectionPanel {
         prefs.putBoolean( PREF_PAN, view.isPanning() ) ;
     }
 
-    /** The strip keeps the width the user gave it, as far as it fits, when the window is resized. */
-    private void applyStripWidth() {
-        int x = split.getWidth() - split.getDividerSize() - stripWidth ;
-        split.setDividerLocation( Math.max( split.getLeftComponent().getMinimumSize().width, x ) ) ;
+    /** Puts the frames on this side of the picture. */
+    public void placeFrames( FramesPlace p ) {
+        framesPlace = p ;
+        prefs.put( PREF_FRAMES, p.name() ) ;
+        Prefs.flush( prefs ) ;
+        arrangeFrames() ;
+    }
+
+    /** In a column the controls go under the frames; in a row beside them, where they take no height from the picture. */
+    private void arrangeFrames() {
+        boolean upright = framesPlace.isUpright(), first = framesPlace.isFirst() ;
+        frames.removeAll() ;
+        frames.add( strip, BorderLayout.CENTER ) ;
+        frames.add( controls, upright ? BorderLayout.SOUTH : BorderLayout.WEST ) ;
+        frames.setMinimumSize( upright ? new Dimension( FilmStrip.MIN_WIDTH, 100 ) : new Dimension( 300, FilmStrip.MIN_HEIGHT ) ) ;
+        strip.setUpright( upright ) ;
+        split.setLeftComponent( null ) ;
+        split.setRightComponent( null ) ;
+        split.setOrientation( upright ? UserSplit.HORIZONTAL_SPLIT : UserSplit.VERTICAL_SPLIT ) ;
+        split.setLeftComponent( first ? frames : easel ) ;
+        split.setRightComponent( first ? easel : frames ) ;
+        applyStripSize() ;
+        for( FramesPlace p : FramesPlace.values() ) {
+            actions.get( Id.valueOf( "FRAMES_" + p ) ).putValue( javax.swing.Action.SELECTED_KEY, p == framesPlace ) ;
+        }
+    }
+
+    /** The frames keep the size the user gave them, as far as it fits, when the window is resized. */
+    private void applyStripSize() {
+        boolean upright = framesPlace.isUpright() ;
+        int all  = ( upright ? split.getWidth() : split.getHeight() ) - split.getDividerSize() ;
+        int most = all - ( upright ? easel.getMinimumSize().width : easel.getMinimumSize().height ) ;
+        if( most <= 0 ) return ;                  // not laid out yet
+        int size = Math.min( most, upright ? stripWidth : stripHeight ) ;
+        split.setDividerLocation( framesPlace.isFirst() ? size : all - size ) ;
         split.validate() ;
     }
 
-    private void saveStripWidth() {
-        stripWidth = strip.getWidth() ;
-        prefs.putInt( PREF_STRIP, stripWidth ) ;
+    private void saveStripSize() {
+        if( framesPlace.isUpright() ) stripWidth  = frames.getWidth() ;
+        else                          stripHeight = frames.getHeight() ;
+        prefs.putInt( PREF_WIDTH, stripWidth ) ;
+        prefs.putInt( PREF_HEIGHT, stripHeight ) ;
         Prefs.flush( prefs ) ;
     }
 

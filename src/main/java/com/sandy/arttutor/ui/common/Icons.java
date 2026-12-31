@@ -32,7 +32,7 @@ public final class Icons {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
         CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
         PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, MINUS, PLUS, REFERENCE, FINAL, PICTURE_IN_PICTURE, ADD_PICTURE, WINDOWS,
-        BOOKMARK, BOOKMARKS_ONLY, HIDE, TRASH, TOOLBAR,
+        BOOKMARK, BOOKMARKS_ONLY, HIDE, TRASH, TOOLBAR, FRAMES_PLACE, NEXT_FRAME,
         ZOOM_IN, ZOOM_OUT, PAN
     }
 
@@ -281,6 +281,14 @@ public final class Icons {
                 polyline( g, 4, 4, 4.7, 14, 11.3, 14, 12, 4 ) ;
                 g.draw( new Line2D.Double( 6.8, 6.8, 6.8, 11.3 ) ) ;
                 g.draw( new Line2D.Double( 9.2, 6.8, 9.2, 11.3 ) ) ;
+                break ;
+            case FRAMES_PLACE:    // a window with a column at the side
+                g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;
+                g.fill( new Rectangle2D.Double( 10, 3, 4, 10 ) ) ;
+                break ;
+            case NEXT_FRAME:      // on to the next picture
+                fillShape( g, 1.5, 3.5, 7, 8, 1.5, 12.5 ) ;
+                g.draw( new Rectangle2D.Double( 9, 3.5, 5.5, 9 ) ) ;
                 break ;
             case TOOLBAR:         // a window with a row of buttons
                 g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;

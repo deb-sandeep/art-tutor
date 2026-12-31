@@ -11,6 +11,7 @@ import com.sandy.arttutor.ui.Panes.Pane ;
 import com.sandy.arttutor.ui.Panes.State ;
 import com.sandy.arttutor.ui.display.DisplayPanel ;
 import com.sandy.arttutor.ui.display.FilmStrip ;
+import com.sandy.arttutor.ui.display.FramesPlace ;
 import com.sandy.arttutor.ui.library.LibraryPanel ;
 import com.sandy.arttutor.ui.paintings.PaintingsPanel ;
 import com.sandy.arttutor.ui.theme.ThemeManager ;
@@ -134,6 +135,32 @@ public class TutorFrameTest {
         run( frame::resetView ) ;
         run( () -> frame.togglePane( Pane.LIBRARY ) ) ;
         Thread.sleep( 700 ) ;
+    }
+
+    /** On each side the frames get the size last given to them there, and it lasts. */
+    @Test
+    public void framesOnAnySide() throws Exception {
+        FilmStrip strip = (FilmStrip) find( panes(), FilmStrip.class ) ;
+        drag( stripSplit(), -60, 0 ) ;
+        int width = strip.getWidth() ;
+        run( () -> frame.placeFrames( FramesPlace.BOTTOM ) ) ;
+        assertTrue( "a row", strip.getWidth() > 2 * strip.getHeight() ) ;
+        int low = strip.getHeight() ;
+        drag( stripSplit(), 0, -80 ) ;
+        int height = strip.getHeight() ;
+        assertEquals( low + 80, height, 3 ) ;
+        run( () -> frame.placeFrames( FramesPlace.LEFT ) ) ;
+        assertEquals( width, strip.getWidth(), 3 ) ;
+        assertTrue( "a column", strip.getHeight() > strip.getWidth() ) ;
+        run( () -> frame.placeFrames( FramesPlace.TOP ) ) ;
+        assertEquals( height, strip.getHeight(), 3 ) ;
+        Thread.sleep( 700 ) ;
+        run( frame::dispose ) ;
+        start() ;
+        strip = (FilmStrip) find( panes(), FilmStrip.class ) ;
+        assertEquals( "after a restart", height, strip.getHeight(), 3 ) ;
+        run( () -> frame.placeFrames( FramesPlace.RIGHT ) ) ;
+        assertEquals( width, strip.getWidth(), 3 ) ;
     }
 
     /** Every pane's own buttons, pressed as a user would. */

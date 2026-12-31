@@ -5,6 +5,7 @@ import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.ui.common.Icons ;
+import com.sandy.arttutor.ui.display.FramesPlace ;
 import com.sandy.arttutor.ui.display.VideoPlace ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.theme.ThemeManager ;
@@ -32,7 +33,7 @@ public final class TutorActions {
 
     public enum Id {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, FREE_SPACE, EXIT,
-        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, TOOLBAR, GRID, PIP, PIN_DISPLAYED,
+        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, TOOLBAR, FRAMES_RIGHT, FRAMES_BOTTOM, FRAMES_LEFT, FRAMES_TOP, GRID, PIP, PIN_DISPLAYED,
         ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
         PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, BOOKMARK, BOOKMARKS_ONLY, BOOKMARKS_HIDDEN, DELETE_BOOKMARKED, DELETE_STAGE, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO, VIDEO_DISPLAY, VIDEO_SMALL, VIDEO_WINDOW,
         ABOUT
@@ -49,6 +50,7 @@ public final class TutorActions {
         void toggleMaximized() ;
         void showAllPanes() ;
         void toggleToolbar() ;
+        void placeFrames( FramesPlace p ) ;
         void deleteStages( List<Integer> stages ) ;
         void toggleGrid() ;
         void zoom( int steps ) ;
@@ -88,6 +90,10 @@ public final class TutorActions {
         define( Id.SHOW_ALL,         "Restore all panes", key( KeyEvent.VK_0, MENU | SHIFT ), host::showAllPanes, "Open every pane that is hidden, minimised or covered" ) ;
         define( Id.MAXIMIZE_DISPLAY, "Maximise display", key( KeyEvent.VK_ENTER, MENU | SHIFT ), host::toggleMaximized, null ) ;
         define( Id.TOOLBAR,          "Display toolbar",  null, host::toggleToolbar, "Show or hide the row of buttons above the picture" ) ;
+        define( Id.FRAMES_RIGHT,     "Frames on the right",  null, () -> host.placeFrames( FramesPlace.RIGHT ),  "In a column" ) ;
+        define( Id.FRAMES_BOTTOM,    "Frames at the bottom", null, () -> host.placeFrames( FramesPlace.BOTTOM ), "In a row" ) ;
+        define( Id.FRAMES_LEFT,      "Frames on the left",   null, () -> host.placeFrames( FramesPlace.LEFT ),   "In a column" ) ;
+        define( Id.FRAMES_TOP,       "Frames at the top",    null, () -> host.placeFrames( FramesPlace.TOP ),    "In a row" ) ;
         define( Id.GRID,             "Grid",             null, host::toggleGrid, "Show or hide the grid (G)" ) ;
 
         define( Id.ZOOM_IN,          "Zoom in",          key( KeyEvent.VK_EQUALS, MENU ), () -> host.zoom( 1 ),  "Also +, or scroll with ⌘ held" ) ;

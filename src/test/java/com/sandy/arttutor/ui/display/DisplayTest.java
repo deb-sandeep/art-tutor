@@ -216,6 +216,18 @@ public class DisplayTest {
     }
 
     @Test
+    public void framesTheVideoHasReached() {
+        List<Double> times = List.of( 10.0, 20.0, 30.0 ) ;
+        assertEquals( -1, VideoDeck.reached( times, 9 ) ) ;
+        assertEquals( "a hair before still counts", 0, VideoDeck.reached( times, 9.97 ) ) ;
+        assertEquals( 0, VideoDeck.reached( times, 19.5 ) ) ;
+        assertEquals( 2, VideoDeck.reached( times, 99 ) ) ;
+        assertEquals( 20, VideoDeck.after( times, 10.02 ), 0 ) ;
+        assertEquals( "not the one it is at", 20, VideoDeck.after( times, 9.98 ), 0 ) ;
+        assertEquals( Double.MAX_VALUE, VideoDeck.after( times, 30 ), 0 ) ;
+    }
+
+    @Test
     public void videoPartForAZoneOfTheStage() {
         var frame = new com.sandy.arttutor.media.Video.Info( 60, 1000, 500, 30 ) ;
         var q = com.sandy.arttutor.core.Quad.rect( 200, 100, 600, 300 ) ;

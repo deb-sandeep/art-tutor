@@ -16,6 +16,8 @@ public final class UiKeys {
     /** Outline of the picture on display and of kept frames. */
     public static final String CHOSEN       = "Tutor.chosen" ;
     public static final String CHOSEN_TEXT  = "Tutor.chosenText" ;
+    /** Outline of the frame the video has reached. */
+    public static final String REACHED      = "Tutor.reached" ;
     public static final String HOVER        = "Tutor.hover" ;
     public static final String WARNING      = "Tutor.warning" ;
     public static final String CROP_LINE    = "Tutor.cropLine" ;

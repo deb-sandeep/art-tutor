@@ -41,6 +41,7 @@ import java.awt.image.BufferedImage ;
 import java.io.File ;
 import java.util.List ;
 import java.util.concurrent.atomic.AtomicReference ;
+import java.util.function.DoubleConsumer ;
 import java.util.function.Supplier ;
 import java.util.prefs.Preferences ;
 
@@ -54,12 +55,15 @@ class VideoDeck {
 
     private static final int    WIDTH = 1920 ;
     private static final String PREF_VOLUME = "videoVolume", PREF_PAINTING_ONLY = "videoPaintingOnly", PREF_PLACE = "videoPlace",
-            PREF_FOLLOW = "videoFollowsStages", PREF_SMALL = "videoSmallWindow", PREF_BOUNDS = "videoWindow" ;
+            PREF_FOLLOW = "videoFollowsStages", PREF_STOP = "videoStopsAtFrames", PREF_SPEED = "videoSpeed", PREF_SMALL = "videoSmallWindow", PREF_BOUNDS = "videoWindow" ;
+
+    private static final List<Double> SPEEDS = List.of( 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 ) ;
 
     private final TutorModel       model ;
     private final Preferences      prefs ;
     private final Supplier<Zone>   zone ;
     private final Runnable         onArranged ;
+    private final DoubleConsumer   onTime ;
     private final ZoomView         screen ;
     private final PictureInPicture small ;
     private final VideoBar         bar ;
@@ -70,25 +74,32 @@ class VideoDeck {
     private boolean     on, playing, ended, fresh ;
     private VideoPlayer player ;               // null until the file has been looked at
     private Video.Info  size ;
-    private double      start, time ;
+    private double      start, time, playedFrom ;
+    private int         cut = -1 ;             // the stage it is cut like now
+    private boolean     stopping ;             // pause at each frame
+    private boolean     stale ;                // paused at another speed than is set now
 
     /**
      * @param zone       gives the focus zone, as a part of the stages
      * @param onLook     called when the user zooms or moves the video in the display
      * @param onArranged called when the video has come, gone or moved to another place
+     * @param onTime     takes the moment it is at, as it plays; NaN when it goes
      */
-    VideoDeck( TutorModel model, ImageStore store, Preferences prefs, Supplier<Zone> zone, Runnable onLook, Runnable onArranged ) {
+    VideoDeck( TutorModel model, ImageStore store, Preferences prefs, Supplier<Zone> zone, Runnable onLook, Runnable onArranged, DoubleConsumer onTime ) {
         this.model      = model ;
         this.prefs      = prefs ;
         this.zone       = zone ;
         this.onArranged = onArranged ;
+        this.onTime     = onTime ;
+        stopping = prefs.getBoolean( PREF_STOP, false ) ;
         place  = Prefs.getEnum( prefs, PREF_PLACE, VideoPlace.DISPLAY ) ;
         screen = new ZoomView( store, onLook, null ) ;
         screen.setVisible( false ) ;
         small  = new PictureInPicture( store, savedPlace(), this::savePlace, () -> {}, this::close, List.of() ) ;
         small.setVisible( false ) ;
         small.setOpaque( true ) ;              // it covers all behind it, which then needn't be painted for each picture
-        bar    = new VideoBar( controls(), prefs.getDouble( PREF_VOLUME, 1 ), prefs.getBoolean( PREF_PAINTING_ONLY, false ), prefs.getBoolean( PREF_FOLLOW, true ) ) ;
+        bar    = new VideoBar( controls(), prefs.getDouble( PREF_VOLUME, 1 ), prefs.getBoolean( PREF_PAINTING_ONLY, true ), prefs.getBoolean( PREF_FOLLOW, true ), stopping ) ;
+        bar.setSpeed( speed() ) ;
         jump.setRepeats( false ) ;
         MouseAdapter click = new MouseAdapter() {
             @Override
@@ -202,6 +213,7 @@ class VideoDeck {
             }
         } ) ;
         player.setVolume( prefs.getDouble( PREF_VOLUME, 1 ) ) ;
+        player.setSpeed( speed() ) ;
         setPlaying( true ) ;
         seek( start ) ;
     }
@@ -212,6 +224,12 @@ class VideoDeck {
         if( fresh ) view().revalidate() ;            // now its shape is known
         fresh = false ;
         bar.setTime( t ) ;
+        moved() ;
+        if( !stopping || !playing ) return ;
+        double next = after( model.getListedTimes(), playedFrom ) ;
+        if( t < next - 0.02 ) return ;
+        setPlaying( false ) ;
+        player.setPaused( true ) ;
     }
 
     void close() {
@@ -221,6 +239,7 @@ class VideoDeck {
         player = null ;
         if( !on ) return ;
         on = false ;
+        onTime.accept( Double.NaN ) ;
         arrange() ;
         screen.setImage( null ) ;
         small.setImage( null ) ;
@@ -278,7 +297,7 @@ class VideoDeck {
             Point at = screen.getMousePosition() ;
             if( at != null ) screen.zoomBy( factor, at ) ;
         } ) ;
-        for( int k : new int[]{ KeyEvent.VK_SPACE, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_HOME, KeyEvent.VK_ESCAPE, KeyEvent.VK_V,
+        for( int k : new int[]{ KeyEvent.VK_SPACE, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_HOME, KeyEvent.VK_ESCAPE, KeyEvent.VK_V, KeyEvent.VK_N, KeyEvent.VK_UP, KeyEvent.VK_DOWN,
                                 KeyEvent.VK_EQUALS, KeyEvent.VK_PLUS, KeyEvent.VK_MINUS, KeyEvent.VK_0 } ) {
             p.getInputMap( JComponent.WHEN_IN_FOCUSED_WINDOW ).put( KeyStroke.getKeyStroke( k, 0 ), k ) ;
             p.getActionMap().put( k, new AbstractAction() {
@@ -289,7 +308,7 @@ class VideoDeck {
             } ) ;
         }
         window.setContentPane( p ) ;
-        window.setMinimumSize( new Dimension( 560, 360 ) ) ;
+        window.setMinimumSize( new Dimension( 700, 400 ) ) ;
         window.setBounds( windowBounds() ) ;
         window.setDefaultCloseOperation( JFrame.DO_NOTHING_ON_CLOSE ) ;
         window.addWindowListener( new WindowAdapter() {
@@ -371,7 +390,9 @@ class VideoDeck {
     private void togglePlay() {
         if( player == null ) return ;
         setPlaying( !playing ) ;
-        if( ended ) seek( start ) ;
+        playedFrom = time ;
+        if( ended )               seek( start ) ;
+        else if( stale && playing ) seek( time ) ;
         else        player.setPaused( !playing ) ;
     }
 
@@ -379,8 +400,50 @@ class VideoDeck {
         if( player == null ) return ;
         time  = Math.max( 0, Math.min( player.duration() - 0.5, t ) ) ;
         ended = false ;
+        stale = false ;
+        playedFrom = time ;
         player.play( time, !playing ) ;
         bar.setTime( time ) ;
+        moved() ;
+    }
+
+    private double speed() {
+        double s = prefs.getDouble( PREF_SPEED, 1 ) ;
+        return SPEEDS.contains( s ) ? s : 1 ;
+    }
+
+    private void changeSpeed( int steps ) {
+        double was = speed(), s = SPEEDS.get( Math.max( 0, Math.min( SPEEDS.size() - 1, SPEEDS.indexOf( was ) + steps ) ) ) ;
+        if( s == was ) return ;
+        prefs.putDouble( PREF_SPEED, s ) ;
+        bar.setSpeed( s ) ;
+        if( player == null ) return ;
+        player.setSpeed( s ) ;
+        if( playing ) seek( time ) ;              // otherwise from when it plays on
+        else          stale = true ;
+    }
+
+    /** The video is at another moment. */
+    private void moved() {
+        onTime.accept( time ) ;
+        if( cutLike() != cut ) followZone() ;
+    }
+
+    private void nextFrame() {
+        double t = after( model.getListedTimes(), time ) ;
+        if( t < Double.MAX_VALUE ) seek( t ) ;
+    }
+
+    /** The place in a list of times, in order, of the last at or before this one; -1 for none. */
+    static int reached( List<Double> times, double t ) {
+        int n = 0 ;
+        while( n < times.size() && times.get( n ) <= t + 0.05 ) n++ ;      // a picture's time isn't exactly the frame's
+        return n - 1 ;
+    }
+
+    /** The first of the times after this one, not counting one it is at; MAX_VALUE for none. */
+    static double after( List<Double> times, double t ) {
+        return times.stream().filter( x -> x > t + 0.1 ).findFirst().orElse( Double.MAX_VALUE ) ;
     }
 
     /** A stage was chosen while the video is on: the video goes to its moment, unless the stages are playing or it isn't to follow. */
@@ -400,7 +463,10 @@ class VideoDeck {
             case KeyEvent.VK_LEFT  -> seek( time - VideoBar.SKIP ) ;
             case KeyEvent.VK_RIGHT -> seek( time + VideoBar.SKIP ) ;
             case KeyEvent.VK_HOME  -> seek( start ) ;
-            case KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_END, KeyEvent.VK_Z, KeyEvent.VK_DELETE, KeyEvent.VK_BACK_SPACE -> { }       // for the stages only
+            case KeyEvent.VK_N     -> nextFrame() ;
+            case KeyEvent.VK_UP    -> changeSpeed( 1 ) ;
+            case KeyEvent.VK_DOWN  -> changeSpeed( -1 ) ;
+            case KeyEvent.VK_END, KeyEvent.VK_Z, KeyEvent.VK_DELETE, KeyEvent.VK_BACK_SPACE -> { }       // for the stages only
             default -> { return false ; }
         }
         return true ;
@@ -412,12 +478,21 @@ class VideoDeck {
             @Override public void seek( double t )    { VideoDeck.this.seek( t ) ; }
             @Override public void skip( double by )   { VideoDeck.this.seek( time + by ) ; }
             @Override public void restart()           { VideoDeck.this.seek( start ) ; }
+            @Override public void changeSpeed( int steps ) { VideoDeck.this.changeSpeed( steps ) ; }
+            @Override public void nextFrame()         { VideoDeck.this.nextFrame() ; }
             @Override public void setFollowing( boolean b ) { prefs.putBoolean( PREF_FOLLOW, b ) ; }
 
             @Override
             public void setVolume( double v ) {
                 prefs.putDouble( PREF_VOLUME, v ) ;
                 if( player != null ) player.setVolume( v ) ;
+            }
+
+            @Override
+            public void setStopping( boolean b ) {
+                stopping   = b ;
+                playedFrom = time ;
+                prefs.putBoolean( PREF_STOP, b ) ;
             }
 
             @Override
@@ -430,14 +505,21 @@ class VideoDeck {
 
     // ---------------- Which part is seen ----------------
 
-    private Quad stageQuad() {
-        return model.getOpen() == null ? null : model.getStages().get( model.getStage() ).quad() ;
+    /** The stage the video is cut like: the last it has reached, as the paper may move in the course of it. */
+    private int cutLike() {
+        if( !on || size == null ) return model.getStage() ;
+        return Math.max( 0, reached( model.getStages().stream().map( Picture::time ).toList(), time ) ) ;
     }
 
-    /** With "painting only", shows the part the current stage was cut from, and in it the focus zone; otherwise all of it. */
+    private Quad stageQuad() {
+        return model.getOpen() == null ? null : model.getStages().get( cutLike() ).quad() ;
+    }
+
+    /** With "painting only", shows the part the last stage it reached was cut from, and in it the focus zone; otherwise all of it. */
     void followZone() {
+        cut = cutLike() ;
         Quad q = stageQuad() ;
-        boolean part = prefs.getBoolean( PREF_PAINTING_ONLY, false ) && q != null && size != null ;
+        boolean part = prefs.getBoolean( PREF_PAINTING_ONLY, true ) && q != null && size != null ;
         Zone z = part ? within( q, size, zone.get() ) : Zone.ALL ;
         screen.setZone( z ) ;
         small.setZone( z ) ;

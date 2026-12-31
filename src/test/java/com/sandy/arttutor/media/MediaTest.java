@@ -116,6 +116,9 @@ public class MediaTest {
         assertEquals( 0, Video.rate( "0/0" ), 0 ) ;
         assertEquals( 0, Video.rate( null ), 0 ) ;
         byte[] b = { (byte) 0x18, (byte) 0xFC, (byte) 0xE8, 3 } ;       // −1000 and 1000
+        assertEquals( "", VideoPlayer.tempo( 1 ) ) ;
+        assertEquals( ",atempo=1.500", VideoPlayer.tempo( 1.5 ) ) ;
+        assertEquals( "a quarter is half of a half", ",atempo=0.5,atempo=0.500", VideoPlayer.tempo( 0.25 ) ) ;
         VideoPlayer.louder( b, 4, 0.5 ) ;
         assertArrayEquals( new byte[]{ 6, -1, (byte) 250, 0 }, b ) ;    // a quarter of each
     }

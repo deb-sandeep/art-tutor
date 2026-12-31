@@ -38,7 +38,8 @@ and run its `arttutor` script. `mvn test` runs the tests.
 
 - **Panes**: each header has minimise (to a strip at the side), maximise /
   restore, and hide. Drag the dividers to resize, including the one beside the
-  thumbnails on the right, which grow with their list.
+  thumbnails, which grow with their list. The last button under the thumbnails puts
+  them on the right, bottom, left or top.
 - **Small picture windows**: right-click any picture, or press the button with a
   plus, to open it in a small window over the display. Open as many as you like;
   each has its own picture, place and zoom. Drag a window to move it, or its edges
@@ -57,7 +58,10 @@ and run its `arttutor` script. `mvn test` runs the tests.
   buttons above the picture.
 - **Video**: V, or a right-click on a thumbnail, plays the video from that
   picture's moment, in its place. Space pauses, ← → skip 10 seconds, Home goes back
-  to where it started and Esc closes it. Clicking a thumbnail jumps to its moment. "Painting only" hides the table and palette.
+  to where it started and Esc closes it. Clicking a thumbnail jumps to its moment. "Painting only" hides the table and
+  palette. The last frame the video has reached is outlined in blue. N, or the button
+  after +10 s, jumps to the next frame; "Stop at frames" pauses at each one.
+  ↑ ↓, or − and + beside the time, change its speed from 0.25× to 2×.
   The windows button beside it, or the Play menu, moves the video into a small
   window over the display or a window of its own for another screen. The stages stay
   on display then; with "Follow stages" on, choosing one takes the video there too.
