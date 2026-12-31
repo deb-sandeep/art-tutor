@@ -18,7 +18,7 @@ public final class DraftFile {
 
     @JsonInclude( JsonInclude.Include.NON_NULL )
     record Dto( int version, String title, Source source, double interval, int step, double trim, boolean keepFullFrames, boolean noReference,
-                String importFile, boolean importMove,
+                String importFile, boolean importMove, double[][] area, double areaTime,
                 List<FrameDto> frames ) {}
 
     @JsonInclude( JsonInclude.Include.NON_NULL )
@@ -67,6 +67,7 @@ public final class DraftFile {
             r.setKeepFullFrames( d.keepFullFrames() ) ;
             r.setNoReference( d.noReference() ) ;
             if( d.importFile() != null ) r.setImport( new File( d.importFile() ), d.importMove() ) ;
+            r.restoreArea( JsonStore.toQuad( d.area() ), d.areaTime() ) ;
             if( d.frames() != null ) for( FrameDto f : d.frames() ) r.put( f.toFrame() ) ;
             return r ;
         }
@@ -79,6 +80,7 @@ public final class DraftFile {
     public static void write( Draft d ) throws IOException {
         JsonStore.write( in( d.folder() ), new Dto( VERSION, d.title(), d.source(), d.interval(), d.step(), d.trim(), d.keepFullFrames(), d.isNoReference(),
                                                     d.importFile() == null ? null : d.importFile().getPath(), d.isImportMove(),
+                                                    JsonStore.toJson( d.area() ), d.areaTime(),
                                                     d.touched().stream().map( FrameDto::of ).toList() ) ) ;
     }
 

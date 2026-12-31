@@ -69,6 +69,8 @@ public final class Draft {
     private File         importFile ;           // a video on this computer still to be brought in; null for none
     private boolean      importMove ;
     private boolean      noReference ;          // the user has said that the video shows no original
+    private Quad         area ;                 // where the painting is, in the full-size frame at areaTime; null until the user says
+    private double       areaTime ;
     private final TreeMap<Integer, Frame> frames = new TreeMap<>() ;
 
     public Draft( File folder, String title, Source source ) {
@@ -113,6 +115,32 @@ public final class Draft {
     public void setImport( File file, boolean move ) {
         importFile = file ;
         importMove = move ;
+    }
+
+    /** The painting's corners as set while picking frames, in pixels of the full-size frame at {@link #areaTime()}; or null. */
+    public Quad area() {
+        return area ;
+    }
+
+    public double areaTime() {
+        return areaTime ;
+    }
+
+    /** Sets where the painting is. Corners found from another setting no longer hold; those set by hand in a stage stay. */
+    public void setArea( Quad q, double time ) {
+        area     = q ;
+        areaTime = TimeCode.round( time ) ;
+        for( Frame f : frames.values() ) {
+            if( f.anchor ) continue ;
+            f.quad   = null ;
+            f.unsure = false ;
+        }
+    }
+
+    /** For reading a saved draft: puts the corners back without touching the frames. */
+    public void restoreArea( Quad q, double time ) {
+        area     = q ;
+        areaTime = time ;
     }
 
     // ---------------- Files ----------------

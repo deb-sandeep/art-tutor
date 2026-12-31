@@ -112,9 +112,7 @@ public final class Video {
     public static void scan( File video, double interval, double duration, File dir, DoubleConsumer progress,
                              BooleanSupplier cancelled ) throws IOException {
         Files.createDirectories( dir.toPath() ) ;
-        String every = String.format( Locale.ROOT, "select='isnan(prev_selected_t)+gte(floor(t/%1$s+0.0001),floor(prev_selected_t/%1$s+0.0001)+1)',scale=%2$d:-2",
-                                      interval, THUMB_WIDTH ) ;
-        Tools.run( List.of( "ffmpeg", "-nostdin", "-v", "error", "-i", video.getPath(), "-an", "-vf", every,
+        Tools.run( List.of( "ffmpeg", "-nostdin", "-v", "error", "-i", video.getPath(), "-an", "-vf", every( interval ),
                             "-fps_mode", "passthrough", "-q:v", "4", "-start_number", "0", "-progress", "pipe:1", "-y",
                             new File( dir, "%05d.jpg" ).getPath() ),
                    l -> {
@@ -127,6 +125,19 @@ public final class Video {
                            }
                        }
                    }, cancelled ) ;
+    }
+
+    /** As {@link #scan}, for one part of the video: picture n is the first frame at or after from + n × interval seconds. */
+    public static void scanPart( File video, double from, double length, double interval, File dir, BooleanSupplier cancelled ) throws IOException {
+        Files.createDirectories( dir.toPath() ) ;
+        Tools.run( List.of( "ffmpeg", "-nostdin", "-v", "error", "-ss", String.format( Locale.ROOT, "%.3f", from ), "-t", String.format( Locale.ROOT, "%.3f", length ),
+                            "-i", video.getPath(), "-an", "-vf", every( interval ), "-fps_mode", "passthrough", "-q:v", "4", "-start_number", "0", "-y",
+                            new File( dir, "%05d.jpg" ).getPath() ), l -> {}, cancelled ) ;
+    }
+
+    private static String every( double interval ) {
+        return String.format( Locale.ROOT, "select='isnan(prev_selected_t)+gte(floor(t/%1$s+0.0001),floor(prev_selected_t/%1$s+0.0001)+1)',scale=%2$d:-2",
+                              interval, THUMB_WIDTH ) ;
     }
 
     /** Writes the full-size frame at a time as a PNG, replacing any file there in one step. */

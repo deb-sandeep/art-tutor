@@ -85,6 +85,9 @@ the small windows, and the stage each tutorial was left at.
    Frames of the video are shown while you wait.
 3. **Frames**: click the ones to keep; mark the original (O) and the final
    painting (F). If the video shows no original, tick "There is no original". A frame with a hand in it can be moved by 0.2 s or 1 s.
+   "Mark the painting…" and drag the corners once: frames are then labelled clear or not clear,
+   "Suggest frames" keeps clear ones where the painting has changed, and
+   "Find nearest clear frame" moves a frame to the closest moment without a hand.
 4. **Crop**: drag the corners to the painting in one stage; the app follows
    the paper through the others and marks any it is unsure of. The original and
    the final painting have edges of their own: the app looks for them, inside a

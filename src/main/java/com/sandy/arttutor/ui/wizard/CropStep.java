@@ -164,8 +164,9 @@ class CropStep implements WizardStep {
 
     @Override
     public String help() {
-        return "Drag the four corners to the edges of the painting in one stage (arrow keys move a corner by a pixel), then find it in all the others. "
-               + "Then confirm the crops of the final painting and any original, which have edges of their own." ;
+        return wizard.draft() != null && wizard.draft().area() != null
+               ? "The app follows the corners you marked. Correct any stage that is off, then confirm the crops of the final painting and any original."
+               : "Drag the corners to the painting's edges in one stage and find it in the others. Then confirm the final painting and any original." ;
     }
 
     @Override
@@ -188,7 +189,7 @@ class CropStep implements WizardStep {
     }
 
     private long anchors() {
-        return wizard.draft().stages().stream().filter( f -> f.anchor ).count() ;
+        return wizard.draft().stages().stream().filter( f -> f.anchor ).count() + ( wizard.draft().area() != null ? 1 : 0 ) ;
     }
 
     /** Takes the full-size frames still missing, then shows them. */
@@ -205,6 +206,7 @@ class CropStep implements WizardStep {
         List<Double> times = new ArrayList<>( d.stages().stream().map( f -> f.time ).toList() ) ;
         Frame ref = d.reference(), fin = d.finished() ;
         for( Frame f : new Frame[]{ ref, fin } ) if( f != null && !times.contains( f.time ) ) times.add( f.time ) ;
+        if( d.area() != null && !times.contains( d.areaTime() ) ) times.add( d.areaTime() ) ;
         List<File> files = times.stream().map( d::fullFrame ).toList() ;
         File video = d.videoFile() ;
         boolean needRef = ref != null && ref.referenceQuad == null, needFin = fin.finalQuad == null ;
@@ -240,6 +242,8 @@ class CropStep implements WizardStep {
             if( q[1] != null ) fin.finalQuad     = q[1] ;
             fill() ;
             wizard.idle( null ) ;
+            // The corners set while picking frames are all it needs
+            if( d.area() != null && d.stages().stream().anyMatch( f -> f.quad == null ) ) follow() ;
         }, e -> wizard.idle( "The frames could not be taken. " + e.getMessage() ) ) ;
     }
 
@@ -350,9 +354,15 @@ class CropStep implements WizardStep {
                 extra.put( f, true ) ;
             }
         }
+        if( d.area() != null && frames.stream().noneMatch( f -> f.time == d.areaTime() ) ) {
+            Frame f = new Frame( -1, d.areaTime() ) ;       // not a stage: only there to follow from
+            frames.add( f ) ;
+            extra.put( f, true ) ;
+        }
         frames.sort( Comparator.comparingDouble( f -> f.time ) ) ;
         List<PaperFollower.Item> work = frames.stream()
-                .map( f -> new PaperFollower.Item( d.fullFrame( f.time ), f.anchor && !extra.containsKey( f ) ? f.quad : null ) ).toList() ;
+                .map( f -> new PaperFollower.Item( d.fullFrame( f.time ), f.anchor && !extra.containsKey( f ) ? f.quad
+                                                                                      : f.time == d.areaTime() ? d.area() : null ) ).toList() ;
         wizard.busy( "Finding the paper…", 0 ) ;
         follow.setEnabled( false ) ;
         Frame ref = d.reference(), fin = d.finished() ;

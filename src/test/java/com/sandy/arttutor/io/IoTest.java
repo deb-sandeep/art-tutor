@@ -125,4 +125,21 @@ public class IoTest {
         assertEquals( "https://x.y", TutorialFile.read( f ).source().url() ) ;
         assertEquals( 2, TutorialFile.read( f ).stages().size() ) ;
     }
+
+    @Test
+    public void aDraftKeepsWhereThePaintingIs() throws Exception {
+        Draft d = new Draft( tmp.getRoot(), "Barn", T.source() ) ;
+        Frame byHand = d.frame( 3 ), found = d.frame( 4 ) ;
+        byHand.keep = found.keep = byHand.anchor = true ;
+        byHand.quad = found.quad = com.sandy.arttutor.core.Quad.rect( 1, 2, 300, 200 ) ;
+        com.sandy.arttutor.core.Quad q = com.sandy.arttutor.core.Quad.rect( 10, 20, 300, 200 ) ;
+        d.setArea( q, 42.5 ) ;
+        assertNotNull( "set by hand", byHand.quad ) ;
+        assertNull( "to be found again", found.quad ) ;
+        DraftFile.write( d ) ;
+        Draft r = DraftFile.read( tmp.getRoot() ) ;
+        assertEquals( q, r.area() ) ;
+        assertEquals( 42.5, r.areaTime(), 0 ) ;
+        assertNotNull( r.frame( 3 ).quad ) ;
+    }
 }
