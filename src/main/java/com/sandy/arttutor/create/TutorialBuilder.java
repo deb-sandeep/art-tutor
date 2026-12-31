@@ -43,7 +43,7 @@ public final class TutorialBuilder {
         List<Frame> stages = d.stages() ;
         List<Job> jobs = new ArrayList<>() ;
         Frame ref = d.reference(), fin = d.finished() ;
-        jobs.add( own( d, ref, ref.referenceQuad, "original-" ) ) ;
+        if( ref != null ) jobs.add( own( d, ref, ref.referenceQuad, "original-" ) ) ;
         jobs.add( own( d, fin, fin.finalQuad, "final-" ) ) ;
         // Every stage at one size, so that they line up when played
         int w = (int) Math.round( median( stages.stream().map( f -> paper( d, f ).width() ).toList() ) ) ;
@@ -74,7 +74,8 @@ public final class TutorialBuilder {
             }
         }
         Files.move( tmp, frames ) ;
-        Tutorial t = new Tutorial( d.title(), d.source(), pics.get( 0 ), pics.get( 1 ), pics.subList( 2, pics.size() ) ) ;
+        int n = ref == null ? 0 : 1 ;             // the final painting's place in the list
+        Tutorial t = new Tutorial( d.title(), d.source(), ref == null ? null : pics.get( 0 ), pics.get( n ), pics.subList( n + 1, pics.size() ) ) ;
         TutorialFile.write( d.folder(), t ) ;
         DraftFile.delete( d.folder() ) ;
         delete( d.workDir().toPath() ) ;

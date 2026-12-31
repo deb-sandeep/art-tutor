@@ -17,16 +17,18 @@ public final class DraftFile {
     public static final String NAME    = "draft.json" ;
 
     @JsonInclude( JsonInclude.Include.NON_NULL )
-    record Dto( int version, String title, Source source, double interval, int step, double trim, boolean keepFullFrames,
+    record Dto( int version, String title, Source source, double interval, int step, double trim, boolean keepFullFrames, boolean noReference,
                 List<FrameDto> frames ) {}
 
     @JsonInclude( JsonInclude.Include.NON_NULL )
     record FrameDto( int index, double time, boolean keep, boolean reference, boolean finished,
-                     double[][] crop, boolean anchor, boolean unsure, double[][] referenceCrop, double[][] finalCrop ) {
+                     double[][] crop, boolean anchor, boolean unsure, double[][] referenceCrop, double[][] finalCrop,
+                     boolean referenceChecked, boolean finalChecked ) {
 
         static FrameDto of( Frame f ) {
             return new FrameDto( f.index, f.time, f.keep, f.reference, f.finished, JsonStore.toJson( f.quad ), f.anchor, f.unsure,
-                                 JsonStore.toJson( f.referenceQuad ), JsonStore.toJson( f.finalQuad ) ) ;
+                                 JsonStore.toJson( f.referenceQuad ), JsonStore.toJson( f.finalQuad ),
+                                 f.referenceChecked, f.finalChecked ) ;
         }
 
         Frame toFrame() {
@@ -39,6 +41,8 @@ public final class DraftFile {
             f.unsure = unsure ;
             f.referenceQuad = JsonStore.toQuad( referenceCrop ) ;
             f.finalQuad = JsonStore.toQuad( finalCrop ) ;
+            f.referenceChecked = referenceChecked ;
+            f.finalChecked = finalChecked ;
             return f ;
         }
     }
@@ -60,6 +64,7 @@ public final class DraftFile {
             r.setStep( d.step() ) ;
             r.setTrim( d.trim() ) ;
             r.setKeepFullFrames( d.keepFullFrames() ) ;
+            r.setNoReference( d.noReference() ) ;
             if( d.frames() != null ) for( FrameDto f : d.frames() ) r.put( f.toFrame() ) ;
             return r ;
         }
@@ -70,7 +75,7 @@ public final class DraftFile {
 
     /** Only frames the user has done something to are written. */
     public static void write( Draft d ) throws IOException {
-        JsonStore.write( in( d.folder() ), new Dto( VERSION, d.title(), d.source(), d.interval(), d.step(), d.trim(), d.keepFullFrames(),
+        JsonStore.write( in( d.folder() ), new Dto( VERSION, d.title(), d.source(), d.interval(), d.step(), d.trim(), d.keepFullFrames(), d.isNoReference(),
                                                     d.touched().stream().map( FrameDto::of ).toList() ) ) ;
     }
 

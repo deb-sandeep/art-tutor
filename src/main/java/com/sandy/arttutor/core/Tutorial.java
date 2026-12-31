@@ -6,6 +6,8 @@ import java.util.List ;
  * One tutorial: the reference picture, the finished painting and the stages
  * between, each an image file in the tutorial's folder. This is only the
  * description; the pixels are read when they are shown.
+ *
+ * @param reference the picture the artist worked from; null if the video doesn't show one
  */
 public record Tutorial( String title, Source source, Picture reference, Picture finished, List<Picture> stages ) {
 

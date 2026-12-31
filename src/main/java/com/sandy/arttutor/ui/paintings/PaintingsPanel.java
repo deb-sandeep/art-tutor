@@ -16,12 +16,14 @@ import javax.swing.JPopupMenu ;
 import java.awt.Dimension ;
 import java.awt.Graphics ;
 import java.util.EnumMap ;
+import java.util.List ;
 import java.util.Map ;
 
 /**
  * The original above the final painting. Both grow and shrink with the
  * panel's width, up to what fits its height, so both are always in view.
- * Clicking one shows it in the display panel; clicking again goes back.
+ * Clicking one shows it in the display panel; clicking again goes back. A
+ * tutorial without an original has the final painting alone.
  */
 public class PaintingsPanel extends SectionPanel {
 
@@ -52,6 +54,12 @@ public class PaintingsPanel extends SectionPanel {
         model.addListener( e -> {
             if( e instanceof TutorEvent.TutorialOpened ) {
                 views.forEach( ( s, v ) -> v.setFile( model.picture( s ).map( p -> model.getOpen().file( p ) ).orElse( null ) ) ) ;
+                for( Shown s : views.keySet() ) {
+                    boolean has = model.getOpen() == null || model.picture( s ).isPresent() ;
+                    views.get( s ).setVisible( has ) ;
+                    captions.get( s ).setVisible( has ) ;
+                }
+                body.revalidate() ;
             }
             else if( e instanceof TutorEvent.PictureChanged p ) {
                 views.forEach( ( s, v ) -> v.setChosen( s == p.shown() ) ) ;
@@ -78,13 +86,16 @@ public class PaintingsPanel extends SectionPanel {
             int frame = 10 ;                                  // the views' own room for their outlines
             int cap = captions.get( Shown.FINAL ).getPreferredSize().height ;
             int w = Math.max( 20, getWidth() - 2 * PAD - frame ) ;
+            List<Shown> here = views.keySet().stream().filter( s -> views.get( s ).isVisible() ).toList() ;
+            if( here.isEmpty() ) return ;
             double perWidth = 0 ;
-            for( PictureView v : views.values() ) perWidth += 1 / v.aspect() ;
-            int room = getHeight() - 2 * PAD - 2 * ( cap + CAPTION_GAP + frame ) - GROUP_GAP ;
+            for( Shown s : here ) perWidth += 1 / views.get( s ).aspect() ;
+            int around = here.size() * ( cap + CAPTION_GAP + frame ) + ( here.size() - 1 ) * GROUP_GAP ;
+            int room = getHeight() - 2 * PAD - around ;
             w = (int) Math.max( 20, Math.min( w, room / perWidth ) ) ;
-            int total = (int) ( w * perWidth ) + 2 * ( cap + CAPTION_GAP + frame ) + GROUP_GAP ;
+            int total = (int) ( w * perWidth ) + around ;
             int x = ( getWidth() - w - frame ) / 2, y = Math.max( PAD, ( getHeight() - total ) / 2 ) ;
-            for( Shown s : views.keySet() ) {
+            for( Shown s : here ) {
                 PictureView v = views.get( s ) ;
                 int h = (int) Math.round( w / v.aspect() ) + frame ;
                 captions.get( s ).setBounds( x + frame / 2, y, w, cap ) ;

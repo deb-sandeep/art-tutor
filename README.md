@@ -55,9 +55,11 @@ picture-in-picture, and the stage each tutorial was left at.
 1. **Video**: paste the link, look it up, check the title and folder name.
 2. **Download**: best quality, then a scan with one small frame every 5 seconds.
 3. **Frames**: click the ones to keep; mark the original (O) and the final
-   painting (F). A frame with a hand in it can be moved by 0.2 s or 1 s.
+   painting (F). If the video shows no original, tick "There is no original". A frame with a hand in it can be moved by 0.2 s or 1 s.
 4. **Crop**: drag the corners to the painting in one stage; the app follows
-   the paper through the others and marks any it is unsure of.
+   the paper through the others and marks any it is unsure of. The original and
+   the final painting have edges of their own: the app looks for them, inside a
+   black border or a pale mount, and you confirm each one.
 5. **Create**.
 
 The wizard can be closed at any point. An unfinished tutorial stays in the

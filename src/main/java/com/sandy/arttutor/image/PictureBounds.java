@@ -4,15 +4,26 @@ import com.sandy.arttutor.core.Quad ;
 
 import java.awt.image.BufferedImage ;
 
-/** Finds the picture in a title card: the area inside a plain black border. */
+/** Finds the picture in a title card: the area inside a plain black border, and inside a pale mount if it has one. */
 public final class PictureBounds {
 
     private static final int DARK = 24 ;   // brightest channel of a "black" border pixel, allowing for video noise
 
     private PictureBounds() {}
 
-    /** The picture's edges; the whole frame if it has no black border. A caption under the picture is left out. */
+    /** The picture's edges; the whole frame if it has no border. */
     public static Quad find( BufferedImage frame ) {
+        Quad q = insideBlack( frame ) ;
+        return MountFinder.find( frame, (int) q.topLeft().x(), (int) q.topLeft().y(), (int) q.bottomRight().x(), (int) q.bottomRight().y() ) ;
+    }
+
+    /** True if the frame is a picture shown on black, rather than a view of the painting being made. */
+    public static boolean isTitleCard( BufferedImage frame ) {
+        return !insideBlack( frame ).equals( Quad.rect( 0, 0, frame.getWidth(), frame.getHeight() ) ) ;
+    }
+
+    /** The area inside a black border; the whole frame if it has none. A caption under the picture is left out. */
+    static Quad insideBlack( BufferedImage frame ) {
         BufferedImage in = Pictures.rgb( frame ) ;
         int[] px = Pictures.pixels( in ) ;
         int w = in.getWidth(), h = in.getHeight() ;

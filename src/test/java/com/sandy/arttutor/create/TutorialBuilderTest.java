@@ -59,6 +59,21 @@ public class TutorialBuilderTest {
     }
 
     @Test
+    public void buildsATutorialWithoutAnOriginal() throws Exception {
+        d.toggleReference( d.frame( 0 ) ) ;
+        assertNotNull( "it may only have been forgotten", d.missingPicks() ) ;
+        d.setNoReference( true ) ;
+        Tutorial t = TutorialBuilder.build( d, p -> {}, () -> false ) ;
+        assertNull( t.reference() ) ;
+        assertEquals( "frames/final-00-20.png", t.finished().image() ) ;
+        assertEquals( 3, t.stages().size() ) ;
+        Workspace.Entry e = Workspace.entry( tmp.getRoot() ) ;
+        assertEquals( Workspace.State.READY, e.state() ) ;
+        assertNull( e.tutorial().reference() ) ;
+        assertEquals( 4, new File( tmp.getRoot(), "frames" ).list().length ) ;
+    }
+
+    @Test
     public void stoppingLeavesTheDraft() {
         assertThrows( CancellationException.class, () -> TutorialBuilder.build( d, p -> {}, () -> true ) ) ;
         assertEquals( Workspace.State.UNFINISHED, Workspace.entry( tmp.getRoot() ).state() ) ;

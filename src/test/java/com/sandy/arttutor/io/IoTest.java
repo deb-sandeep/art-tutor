@@ -55,6 +55,8 @@ public class IoTest {
         f.quad = Quad.rect( 5, 6, 70, 80 ) ;
         f.anchor = true ;
         d.toggleReference( d.frame( 0 ) ) ;
+        d.frame( 0 ).referenceChecked = true ;
+        d.toggleFinished( d.frame( 0 ) ) ;
         d.frame( 9 ) ;                          // only looked at: not saved
         DraftFile.write( d ) ;
         Draft r = DraftFile.read( tmp.getRoot() ) ;
@@ -62,6 +64,19 @@ public class IoTest {
         assertEquals( 6.4, r.frame( 2 ).time, 0 ) ;
         assertEquals( f.quad, r.frame( 2 ).quad ) ;
         assertTrue( r.frame( 2 ).anchor && r.frame( 0 ).reference && r.keepFullFrames() ) ;
+        assertTrue( r.frame( 0 ).referenceChecked ) ;
+        assertEquals( "Check the crop of the final painting", r.missingChecks() ) ;
+        r.frame( 0 ).finalChecked = true ;
+        assertNull( r.missingChecks() ) ;
+        r.frame( 0 ).moveTo( 1 ) ;               // another picture: look again
+        assertEquals( "Check the crops of the original and the final painting", r.missingChecks() ) ;
+        assertFalse( r.isNoReference() ) ;
+        r.setNoReference( true ) ;
+        DraftFile.write( r ) ;
+        r = DraftFile.read( tmp.getRoot() ) ;
+        assertTrue( r.isNoReference() && r.reference() == null ) ;
+        assertNull( "it was left out on purpose", r.missingPicks() ) ;
+        assertEquals( "Check the crop of the final painting", r.missingChecks() ) ;
         assertEquals( 4.5, r.trim(), 0 ) ;
         assertEquals( 3, r.step() ) ;
         assertEquals( T.source(), r.source() ) ;

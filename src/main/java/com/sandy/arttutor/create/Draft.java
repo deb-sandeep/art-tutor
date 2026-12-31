@@ -32,6 +32,8 @@ public final class Draft {
         public boolean unsure ;            // quad was found, but not reliably
         public Quad    referenceQuad ;     // the picture's edges when used as the original
         public Quad    finalQuad ;         // … and as the final painting
+        public boolean referenceChecked ;  // the user has said that referenceQuad is right
+        public boolean finalChecked ;
 
         public Frame( int index, double time ) {
             this.index = index ;
@@ -48,6 +50,7 @@ public final class Draft {
             quad   = null ;
             anchor = unsure = false ;
             referenceQuad = finalQuad = null ;
+            referenceChecked = finalChecked = false ;
         }
 
         @Override
@@ -63,6 +66,7 @@ public final class Draft {
     private double       trim     = DEFAULT_TRIM ;
     private int          step ;
     private boolean      keepFullFrames ;
+    private boolean      noReference ;          // the user has said that the video shows no original
     private final TreeMap<Integer, Frame> frames = new TreeMap<>() ;
 
     public Draft( File folder, String title, Source source ) {
@@ -83,6 +87,16 @@ public final class Draft {
     public void    setTrim( double px )  { trim = Math.max( 0, px ) ; }
     public boolean keepFullFrames()      { return keepFullFrames ; }
     public void    setKeepFullFrames( boolean b ) { keepFullFrames = b ; }
+
+    /** True if the user has said that there is no original picture, rather than not having marked it yet. */
+    public boolean isNoReference() {
+        return noReference ;
+    }
+
+    public void setNoReference( boolean b ) {
+        noReference = b ;
+        if( b ) frames.values().forEach( f -> f.reference = false ) ;
+    }
 
     // ---------------- Files ----------------
 
@@ -136,6 +150,8 @@ public final class Draft {
             f.unsure        = o.unsure ;
             f.referenceQuad = o.referenceQuad ;
             f.finalQuad     = o.finalQuad ;
+            f.referenceChecked = o.referenceChecked ;
+            f.finalChecked     = o.finalChecked ;
             frames.put( f.index, f ) ;
         }
     }
@@ -167,6 +183,7 @@ public final class Draft {
         boolean on = !f.reference ;
         frames.values().forEach( o -> o.reference = false ) ;
         f.reference = on ;
+        if( on ) noReference = false ;
     }
 
     public void toggleFinished( Frame f ) {
@@ -175,10 +192,18 @@ public final class Draft {
         f.finished = on ;
     }
 
+    /** Which crops the user still has to confirm; null if none. */
+    public String missingChecks() {
+        boolean r = reference() != null && !reference().referenceChecked, f = !finished().finalChecked ;
+        return r && f ? "Check the crops of the original and the final painting"
+             : r      ? "Check the crop of the original"
+             : f      ? "Check the crop of the final painting" : null ;
+    }
+
     /** What still has to be picked; null if nothing. */
     public String missingPicks() {
         if( stages().isEmpty() )   return "Keep at least one frame" ;
-        if( reference() == null )  return "Mark the original picture" ;
+        if( reference() == null && !noReference ) return "Mark the original picture, or tick “There is no original”" ;
         if( finished() == null )   return "Mark the final painting" ;
         return null ;
     }

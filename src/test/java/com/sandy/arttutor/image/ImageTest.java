@@ -64,6 +64,45 @@ public class ImageTest {
         assertEquals( 920, q.bottomRight().y(), 3 ) ;
     }
 
+    /** A painting on white paper, with a caption, on black: only the painting is wanted. */
+    @Test
+    public void boundsTrimAPaleMount() {
+        BufferedImage f = new BufferedImage( 1920, 1080, BufferedImage.TYPE_INT_RGB ) ;
+        Graphics2D g = f.createGraphics() ;
+        g.setColor( new Color( 236, 234, 228 ) ) ;
+        g.fillRect( 190, 34, 1540, 1012 ) ;
+        g.setColor( Color.DARK_GRAY ) ;
+        g.fillRect( 800, 980, 300, 24 ) ;        // a caption on the paper
+        painting( g, 292, 142, 1350, 796, new Color( 120, 140, 170 ) ) ;
+        assertBounds( 292, 142, 1642, 938, PictureBounds.find( f ) ) ;
+        assertTrue( PictureBounds.isTitleCard( f ) ) ;
+    }
+
+    /** A pale sky, or a straight horizon under one, is part of the picture and not a mount. */
+    @Test
+    public void boundsKeepAPaleSky() {
+        BufferedImage f = new BufferedImage( 960, 540, BufferedImage.TYPE_INT_RGB ) ;
+        painting( f.createGraphics(), 0, 0, 960, 540, new Color( 235, 235, 230 ) ) ;
+        assertBounds( 0, 0, 960, 540, PictureBounds.find( f ) ) ;
+        assertFalse( PictureBounds.isTitleCard( f ) ) ;
+    }
+
+    private static void painting( Graphics2D g, int x, int y, int w, int h, Color sky ) {
+        g.setColor( sky ) ;
+        g.fillRect( x, y, w, h ) ;
+        g.setColor( new Color( 50, 80, 90 ) ) ;
+        g.fillRect( x, y + h * 3 / 4, w, h - h * 3 / 4 ) ;
+        g.setColor( new Color( 200, 90, 30 ) ) ;
+        g.fillRect( x + w / 2, y + h / 5, w / 12, h * 3 / 5 ) ;
+    }
+
+    private static void assertBounds( int x0, int y0, int x1, int y1, Quad q ) {
+        assertEquals( x0, q.topLeft().x(), 2 ) ;
+        assertEquals( y0, q.topLeft().y(), 2 ) ;
+        assertEquals( x1, q.bottomRight().x(), 2 ) ;
+        assertEquals( y1, q.bottomRight().y(), 2 ) ;
+    }
+
     /** The camera drifts, the painting darkens and a hand crosses it; the corners must still be found. */
     @Test
     public void followsThePaperThroughMovingFrames() throws Exception {

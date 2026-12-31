@@ -250,7 +250,9 @@ public class DisplayPanel extends SectionPanel {
     /** What to show in the small window, from the window itself. */
     private JPopupMenu pipMenu( TutorModel model ) {
         JPopupMenu m = new JPopupMenu() ;
-        m.add( "Original" )      .addActionListener( e -> model.pin( new Pin( Shown.REFERENCE, 0 ) ) ) ;
+        javax.swing.JMenuItem original = m.add( "Original" ) ;
+        original.addActionListener( e -> model.pin( new Pin( Shown.REFERENCE, 0 ) ) ) ;
+        model.addListener( e -> { if( e instanceof TutorEvent.TutorialOpened ) original.setVisible( model.picture( Shown.REFERENCE ).isPresent() ) ; } ) ;
         m.add( "Final painting" ).addActionListener( e -> model.pin( Pin.FINAL ) ) ;
         m.add( "Current stage" ) .addActionListener( e -> model.pin( new Pin( Shown.STAGE, model.getStage() ) ) ) ;
         m.addSeparator() ;

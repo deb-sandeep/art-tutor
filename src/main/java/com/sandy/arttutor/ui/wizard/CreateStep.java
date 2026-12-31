@@ -50,7 +50,7 @@ class CreateStep implements WizardStep {
         keep.setSelected( d.keepFullFrames() ) ;
         int n = d.stages().size() ;
         summary.setText( "<html><b>" + d.title().replace( "&", "&amp;" ).replace( "<", "&lt;" ) + "</b><br><br>" + n + ( n == 1 ? " stage" : " stages" )
-                         + ", the original and the final painting<br>" + d.folder() + "</html>" ) ;
+                         + ( d.reference() == null ? " and the final painting (no original)<br>" : ", the original and the final painting<br>" ) + d.folder() + "</html>" ) ;
     }
 
     @Override

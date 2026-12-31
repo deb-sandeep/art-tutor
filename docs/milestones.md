@@ -10,6 +10,11 @@
 - Picture-in-picture, zoom and pan, focus zone
 - Every setting saved as it changes
 
+## 1.2 — wizard fixes
+- The final painting is found inside its paper; both crops must be confirmed
+- Tutorials without an original
+- Pinch to zoom; zoom and pan inside the picture-in-picture window
+
 ## Ideas
 - A name and notes for each stage, and the colours used
 - The user's own attempt beside each stage

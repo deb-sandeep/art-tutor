@@ -58,6 +58,7 @@ class FramesStep implements WizardStep {
     private final PictureView  preview = new PictureView( full ) ;
     private final JLabel       count   = new JLabel(), when = new JLabel( " " ) ;
     private final JCheckBox    onlyKept = new JCheckBox( "Show only chosen frames" ) ;
+    private final JCheckBox    noOriginal = new JCheckBox( "There is no original" ) ;
     private final JToggleButton keep     = new JToggleButton( "Keep as a stage" ) ;
     private final JToggleButton original = new JToggleButton( "Original" ) ;
     private final JToggleButton finished = new JToggleButton( "Final painting" ) ;
@@ -89,6 +90,15 @@ class FramesStep implements WizardStep {
         JPanel top = new JPanel( new FlowLayout( FlowLayout.LEFT, 14, 6 ) ) ;
         top.add( count ) ;
         top.add( onlyKept ) ;
+        top.add( noOriginal ) ;
+        noOriginal.setToolTipText( "Tick this if the video never shows the picture the artist worked from" ) ;
+        noOriginal.addActionListener( e -> {
+            wizard.draft().setNoReference( noOriginal.isSelected() ) ;
+            if( onlyKept.isSelected() ) fill() ;
+            list.repaint() ;
+            showMarks( list.getSelectedValue() ) ;
+            wizard.changed() ;
+        } ) ;
         onlyKept.addActionListener( e -> fill() ) ;
         JPanel left = new JPanel( new BorderLayout() ) ;
         left.add( top, BorderLayout.NORTH ) ;
@@ -159,7 +169,8 @@ class FramesStep implements WizardStep {
 
     @Override
     public String help() {
-        return "Click the frames to keep as stages. Then select one frame as the Original (O) and one as the Final painting (F)." ;
+        return "Click the frames to keep as stages. Then select one frame as the Original (O) and one as the Final painting (F). "
+               + "If the video shows no original, tick “There is no original”." ;
     }
 
     @Override
@@ -247,8 +258,9 @@ class FramesStep implements WizardStep {
         keep.setSelected( f != null && f.keep ) ;
         original.setSelected( f != null && f.reference ) ;
         finished.setSelected( f != null && f.finished ) ;
+        noOriginal.setSelected( d.isNoReference() ) ;
         int n = d.stages().size() ;
-        count.setText( n + ( n == 1 ? " stage kept" : " stages kept" ) + "  ·  original " + ( d.reference() == null ? "not marked" : "at " + TimeCode.label( d.reference().time ) )
+        count.setText( n + ( n == 1 ? " stage kept" : " stages kept" ) + "  ·  original " + ( d.isNoReference() ? "none" : d.reference() == null ? "not marked" : "at " + TimeCode.label( d.reference().time ) )
                        + "  ·  final " + ( d.finished() == null ? "not marked" : "at " + TimeCode.label( d.finished().time ) ) ) ;
     }
 
