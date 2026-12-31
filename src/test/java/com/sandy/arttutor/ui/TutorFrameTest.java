@@ -113,10 +113,10 @@ public class TutorFrameTest {
         run( () -> { model.showStage( 1 ) ; model.faster() ; model.faster() ; frame.togglePane( Pane.LIBRARY ) ;
                       model.pin( new Pin( Shown.STAGE, 2 ) ) ; model.pin( new Pin( Shown.STAGE, 0 ) ) ; frame.zoom( 3 ) ;
                       model.toggleBookmark( 0 ) ; model.toggleBookmark( 1 ) ; model.setListing( Listing.ONLY_BOOKMARKS ) ; } ) ;
-        drag( stripSplit(), 0, -90 ) ;
+        drag( stripSplit(), -90, 0 ) ;
         String look = look() ;
-        int strip = stripHeight() ;
-        assertTrue( "taller: " + strip, strip > 180 ) ;
+        int strip = stripWidth() ;
+        assertTrue( "wider: " + strip, strip > 250 ) ;
         double speed = model.getSecondsPerPicture() ;
         Thread.sleep( 700 ) ;               // saved shortly after the last change
         run( frame::dispose ) ;             // stopped, not exited
@@ -130,7 +130,7 @@ public class TutorFrameTest {
         assertEquals( List.of( 0, 1 ), model.getListed() ) ;
         run( () -> model.setListing( Listing.ALL ) ) ;
         assertEquals( look, look() ) ;
-        assertEquals( strip, stripHeight(), 2 ) ;
+        assertEquals( strip, stripWidth(), 2 ) ;
         run( frame::resetView ) ;
         run( () -> frame.togglePane( Pane.LIBRARY ) ) ;
         Thread.sleep( 700 ) ;
@@ -222,8 +222,8 @@ public class TutorFrameTest {
         return (JSplitPane) SwingUtilities.getAncestorOfClass( JSplitPane.class, find( panes(), FilmStrip.class ) ) ;
     }
 
-    private int stripHeight() {
-        return find( panes(), FilmStrip.class ).getHeight() ;
+    private int stripWidth() {
+        return find( panes(), FilmStrip.class ).getWidth() ;
     }
 
     /** How far the display is zoomed in and to where, as saved. */

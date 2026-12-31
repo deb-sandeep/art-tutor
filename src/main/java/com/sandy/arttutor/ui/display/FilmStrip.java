@@ -38,11 +38,11 @@ import java.util.List ;
 
 /**
  * Every stage as a thumbnail with its time in the video, sliding to keep the
- * current one in the middle. The thumbnails are as large as its height allows.
+ * current one in the middle. The thumbnails are as wide as it is.
  */
 public class FilmStrip extends JScrollPane {
 
-    static final int MIN_HEIGHT = 78, DEFAULT_HEIGHT = 118 ;
+    static final int MIN_WIDTH = 170, DEFAULT_WIDTH = 200 ;
 
     private static final int    PAD_X = 12, PAD_Y = 28 ;       // round a thumbnail in its cell; its time goes underneath
     private static final double SHAPE = 1.7 ;                  // a thumbnail's width over its height
@@ -59,10 +59,8 @@ public class FilmStrip extends JScrollPane {
      * @param onDelete    called to delete the stage on display
      */
     public FilmStrip( TutorModel model, Runnable onPlayVideo, Runnable onDelete ) {
-        super( ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS ) ;
+        super( ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER ) ;
         this.model = model ;
-        list.setLayoutOrientation( JList.HORIZONTAL_WRAP ) ;
-        list.setVisibleRowCount( 1 ) ;
         list.setSelectionMode( ListSelectionModel.SINGLE_SELECTION ) ;
         list.setFocusable( false ) ;
         list.setCellRenderer( new Cell() ) ;
@@ -77,8 +75,8 @@ public class FilmStrip extends JScrollPane {
         setViewportView( list ) ;
         setBorder( javax.swing.BorderFactory.createEmptyBorder() ) ;
         list.setComponentPopupMenu( menu( onPlayVideo, onDelete ) ) ;
-        setPreferredSize( new Dimension( 300, DEFAULT_HEIGHT ) ) ;
-        setMinimumSize( new Dimension( 100, MIN_HEIGHT ) ) ;
+        setPreferredSize( new Dimension( DEFAULT_WIDTH, 300 ) ) ;
+        setMinimumSize( new Dimension( MIN_WIDTH, 100 ) ) ;
         getViewport().addComponentListener( new ComponentAdapter() {
             @Override
             public void componentResized( ComponentEvent e ) {
@@ -118,16 +116,16 @@ public class FilmStrip extends JScrollPane {
         if( model.getShown() == Shown.STAGE ) centre() ;
     }
 
-    /** Makes the thumbnails as large as the strip's height allows. */
+    /** Makes the thumbnails as wide as the strip. */
     private void fit() {
-        int room = getViewport().getHeight() > 0 ? getViewport().getHeight() : DEFAULT_HEIGHT - 14 ;
-        h = Math.max( 24, room - PAD_Y ) ;
-        w = (int) Math.round( h * SHAPE ) ;
-        SwingUtilities.invokeLater( this::centre ) ;     // once the list has its new width
-        if( list.getFixedCellHeight() == h + PAD_Y ) return ;
+        int room = getViewport().getWidth() > 0 ? getViewport().getWidth() : DEFAULT_WIDTH - 14 ;
+        w = Math.max( 40, room - PAD_X ) ;
+        h = (int) Math.round( w / SHAPE ) ;
+        SwingUtilities.invokeLater( this::centre ) ;     // once the list has its new height
+        if( list.getFixedCellWidth() == w + PAD_X ) return ;
         list.setFixedCellWidth( w + PAD_X ) ;
         list.setFixedCellHeight( h + PAD_Y ) ;
-        getHorizontalScrollBar().setUnitIncrement( w / 2 ) ;
+        getVerticalScrollBar().setUnitIncrement( h / 3 ) ;
     }
 
     private JPopupMenu menu( Runnable onPlayVideo, Runnable onDelete ) {
@@ -165,8 +163,8 @@ public class FilmStrip extends JScrollPane {
         while( i + 1 < stages.size() && stages.get( i + 1 ) <= model.getStage() ) i++ ;
         Rectangle r = stages.isEmpty() ? null : list.getCellBounds( i, i ) ;
         if( r == null ) return ;
-        int extra = Math.max( 0, getViewport().getWidth() - r.width ) / 2 ;
-        list.scrollRectToVisible( new Rectangle( r.x - extra, r.y, r.width + 2 * extra, r.height ) ) ;
+        int extra = Math.max( 0, getViewport().getHeight() - r.height ) / 2 ;
+        list.scrollRectToVisible( new Rectangle( r.x, r.y - extra, r.width, r.height + 2 * extra ) ) ;
     }
 
     private final class Cell extends JComponent implements ListCellRenderer<Integer> {

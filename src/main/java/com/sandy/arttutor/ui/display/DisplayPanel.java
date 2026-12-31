@@ -32,24 +32,23 @@ import java.awt.BorderLayout ;
 import java.awt.Dimension ;
 import java.awt.FlowLayout ;
 import java.awt.Graphics ;
-import java.awt.GridLayout ;
 import java.awt.Point ;
 import java.util.prefs.Preferences ;
 
-/** The picture on display, large, with its grid; the player's controls and the film strip under it. */
+/** The picture on display, large, with its grid; with the film strip and the player's controls on its right. */
 public class DisplayPanel extends SectionPanel {
 
     private static final int AHEAD = 3 ;   // pictures read in advance, so that fast play keeps up
 
     private final Preferences prefs = Preferences.userNodeForPackage( DisplayPanel.class ) ;
-    private static final String PREF_STRIP = "filmStripHeight",
+    private static final String PREF_STRIP = "filmStripWidth",
             PREF_LOOK = "look", PREF_PAN = "pan", PREF_TOOLBAR = "toolbar", PREF_ZONES = "zones" ;
     private static final int    MARGIN = 12 ;
 
     private final PipDeck      pips ;
     private final FilmStrip    strip ;
     private final UserSplit    split ;
-    private int                stripHeight ;
+    private int                stripWidth ;
     private final String       saved = prefs.get( PREF_LOOK, "" ) ;   // read before the view reports its first look
     private boolean            opened ;
     private final TutorModel   model ;
@@ -62,7 +61,7 @@ public class DisplayPanel extends SectionPanel {
     private GridOptions        grid ;
 
     private final VideoDeck    video ;
-    private final JPanel       easel, toolbar, stageBar, bars = new JPanel( new BorderLayout() ) ;
+    private final JPanel       easel, toolbar, stageBar, videoRow = new JPanel( new BorderLayout() ) ;
 
     public DisplayPanel( TutorModel model, TutorActions actions, ImageStore store ) {
         super( "Display" ) ;
@@ -124,26 +123,26 @@ public class DisplayPanel extends SectionPanel {
         video.screen().setComponentPopupMenu( videoMenu() ) ;
         video.small().setComponentPopupMenu( videoMenu() ) ;
 
-        JPanel south = new JPanel( new BorderLayout() ) ;
         stageBar = transport( actions ) ;
-        bars.add( stageBar ) ;
-        south.add( bars, BorderLayout.NORTH ) ;
-        JPanel marks = new JPanel( new GridLayout( 2, 2, 2, 2 ) ) ;
+        JPanel marks = new JPanel( new FlowLayout( FlowLayout.CENTER, 4, 4 ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARK ) ), Glyph.BOOKMARK ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_ONLY ) ), Glyph.BOOKMARKS_ONLY ) ) ;
         marks.add( Icons.iconOnly( new JToggleButton( actions.get( Id.BOOKMARKS_HIDDEN ) ), Glyph.HIDE ) ) ;
         marks.add( button( actions, Id.DELETE_BOOKMARKED, Glyph.TRASH ) ) ;
-        JPanel side = new JPanel( new FlowLayout( FlowLayout.CENTER, 6, 4 ) ) ;
-        side.add( marks ) ;
-        south.add( side, BorderLayout.WEST ) ;
-        south.add( strip, BorderLayout.CENTER ) ;
+        JPanel controls = new JPanel( new BorderLayout() ) ;
+        controls.add( stageBar, BorderLayout.NORTH ) ;
+        controls.add( marks, BorderLayout.SOUTH ) ;
+        JPanel frames = new JPanel( new BorderLayout() ) ;
+        frames.setMinimumSize( new Dimension( FilmStrip.MIN_WIDTH, 100 ) ) ;
+        frames.add( strip, BorderLayout.CENTER ) ;
+        frames.add( controls, BorderLayout.SOUTH ) ;
 
-        stripHeight = Math.max( FilmStrip.MIN_HEIGHT, prefs.getInt( PREF_STRIP, FilmStrip.DEFAULT_HEIGHT ) ) ;
-        split = new UserSplit( UserSplit.VERTICAL_SPLIT, easel, south, this::saveStripHeight ) ;
+        stripWidth = Math.max( FilmStrip.MIN_WIDTH, prefs.getInt( PREF_STRIP, FilmStrip.DEFAULT_WIDTH ) ) ;
+        split = new UserSplit( easel, frames, this::saveStripWidth ) ;
         split.addComponentListener( new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized( java.awt.event.ComponentEvent e ) {
-                applyStripHeight() ;
+                applyStripWidth() ;
             }
         } ) ;
         JPanel body = new JPanel( new BorderLayout() ) ;
@@ -153,6 +152,7 @@ public class DisplayPanel extends SectionPanel {
         addHeaderControl( Icons.iconOnly( new JToggleButton( actions.get( Id.TOOLBAR ) ), Glyph.TOOLBAR ) ) ;
         body.add( toolbar, BorderLayout.NORTH ) ;
         body.add( split, BorderLayout.CENTER ) ;
+        body.add( videoRow, BorderLayout.SOUTH ) ;
         setBody( body ) ;
         setMinimumSize( new Dimension( 420, 300 ) ) ;
 
@@ -285,14 +285,13 @@ public class DisplayPanel extends SectionPanel {
         if( here ) view.setSelecting( false ) ;
         if( !video.isIn( VideoPlace.WINDOW ) && video.screen().getParent() != easel ) easel.add( video.screen() ) ;
         view.setVisible( !here ) ;
-        bars.removeAll() ;
-        if( !here ) bars.add( stageBar, BorderLayout.NORTH ) ;
-        if( here || video.isIn( VideoPlace.SMALL ) ) bars.add( video.bar(), BorderLayout.SOUTH ) ;
-        bars.revalidate() ;
-        bars.repaint() ;
+        stageBar.setVisible( !here ) ;            // the keys are the video's then
+        videoRow.removeAll() ;
+        if( here || video.isIn( VideoPlace.SMALL ) ) videoRow.add( video.bar() ) ;
+        videoRow.revalidate() ;
+        videoRow.repaint() ;
         easel.revalidate() ;
         easel.repaint() ;
-        applyStripHeight() ;                      // the thumbnails keep their size
         actions.get( Id.PLAY_VIDEO ).putValue( javax.swing.Action.NAME, here ? "Back to stages" : video.isOn() ? "Close video" : "Play video from here" ) ;
         actions.get( Id.FOCUS_ZONE ).setEnabled( !here && model.getOpen() != null ) ;
         actions.get( Id.VIDEO_DISPLAY ).putValue( javax.swing.Action.SELECTED_KEY, video.place() == VideoPlace.DISPLAY ) ;
@@ -344,37 +343,41 @@ public class DisplayPanel extends SectionPanel {
         prefs.putBoolean( PREF_PAN, view.isPanning() ) ;
     }
 
-    /** The strip keeps the height the user gave it, as far as it fits, when the window is resized. */
-    private void applyStripHeight() {
-        split.validate() ;
-        int controls = split.getRightComponent().getHeight() - strip.getHeight() ;
-        int y = split.getHeight() - split.getDividerSize() - controls - stripHeight ;
-        split.setDividerLocation( Math.max( split.getLeftComponent().getMinimumSize().height, y ) ) ;
+    /** The strip keeps the width the user gave it, as far as it fits, when the window is resized. */
+    private void applyStripWidth() {
+        int x = split.getWidth() - split.getDividerSize() - stripWidth ;
+        split.setDividerLocation( Math.max( split.getLeftComponent().getMinimumSize().width, x ) ) ;
         split.validate() ;
     }
 
-    private void saveStripHeight() {
-        stripHeight = strip.getHeight() ;
-        prefs.putInt( PREF_STRIP, stripHeight ) ;
+    private void saveStripWidth() {
+        stripWidth = strip.getWidth() ;
+        prefs.putInt( PREF_STRIP, stripWidth ) ;
         Prefs.flush( prefs ) ;
     }
 
+    /** The player's controls, in two rows to fit under the thumbnails. */
     private JPanel transport( TutorActions actions ) {
-        JPanel p = new JPanel( new FlowLayout( FlowLayout.CENTER, 4, 6 ) ) ;
-        p.add( button( actions, Id.FIRST,    Glyph.FIRST ) ) ;
-        p.add( button( actions, Id.PREVIOUS, Glyph.PREVIOUS ) ) ;
-        JButton play = new JButton( actions.get( Id.PLAY ) ) ;
+        JPanel keys = new JPanel( new FlowLayout( FlowLayout.CENTER, 2, 4 ) ) ;
+        keys.add( button( actions, Id.FIRST,    Glyph.FIRST ) ) ;
+        keys.add( button( actions, Id.PREVIOUS, Glyph.PREVIOUS ) ) ;
+        JButton play = new JButton( actions.get( Id.PLAY ) ) ;      // its icon changes with the action's
+        play.setHideActionText( true ) ;
         play.setFocusable( false ) ;
-        play.setPreferredSize( new Dimension( 96, play.getPreferredSize().height + 4 ) ) ;
-        p.add( play ) ;
-        p.add( button( actions, Id.NEXT, Glyph.NEXT ) ) ;
-        p.add( button( actions, Id.LAST, Glyph.LAST ) ) ;
-        p.add( Box.createHorizontalStrut( 18 ) ) ;
-        p.add( button( actions, Id.FASTER, Glyph.MINUS ) ) ;
+        play.setPreferredSize( new Dimension( 44, play.getPreferredSize().height + 4 ) ) ;
+        keys.add( play ) ;
+        keys.add( button( actions, Id.NEXT, Glyph.NEXT ) ) ;
+        keys.add( button( actions, Id.LAST, Glyph.LAST ) ) ;
+        JPanel gap = new JPanel( new FlowLayout( FlowLayout.CENTER, 2, 0 ) ) ;
+        gap.add( button( actions, Id.FASTER, Glyph.MINUS ) ) ;
         speed.setHorizontalAlignment( JLabel.CENTER ) ;
-        speed.setPreferredSize( new Dimension( 116, speed.getFontMetrics( speed.getFont() ).getHeight() ) ) ;
-        p.add( speed ) ;
-        p.add( button( actions, Id.SLOWER, Glyph.PLUS ) ) ;
+        speed.setToolTipText( "Seconds per picture when playing" ) ;
+        speed.setPreferredSize( new Dimension( 60, speed.getFontMetrics( speed.getFont() ).getHeight() ) ) ;
+        gap.add( speed ) ;
+        gap.add( button( actions, Id.SLOWER, Glyph.PLUS ) ) ;
+        JPanel p = new JPanel( new BorderLayout() ) ;
+        p.add( keys, BorderLayout.NORTH ) ;
+        p.add( gap, BorderLayout.SOUTH ) ;
         return p ;
     }
 
@@ -422,6 +425,6 @@ public class DisplayPanel extends SectionPanel {
 
     private void showSpeed() {
         double s = model.getSecondsPerPicture() ;
-        speed.setText( ( s == Math.rint( s ) ? String.valueOf( (int) s ) : String.valueOf( s ) ) + " s per picture" ) ;
+        speed.setText( ( s == Math.rint( s ) ? String.valueOf( (int) s ) : String.valueOf( s ) ) + " s" ) ;
     }
 }

@@ -37,8 +37,8 @@ and run its `arttutor` script. `mvn test` runs the tests.
 | ⌘1 ⌘2 ⌘3 | Show or hide Tutorials, Paintings, Display; ⇧⌘0 restores all three |
 
 - **Panes**: each header has minimise (to a strip at the side), maximise /
-  restore, and hide. Drag the dividers to resize, including the one above the
-  thumbnails, which grow with their strip.
+  restore, and hide. Drag the dividers to resize, including the one beside the
+  thumbnails on the right, which grow with their list.
 - **Small picture windows**: right-click any picture, or press the button with a
   plus, to open it in a small window over the display. Open as many as you like;
   each has its own picture, place and zoom. Drag a window to move it, or its edges
@@ -48,7 +48,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
   same as the display's.
 - **Bookmarks**: B marks the picture on display, or unmarks it; so does a
   right-click on a thumbnail. Marked pictures have an orange ribbon. The buttons
-  beside the thumbnails list only the bookmarks, hide them, or delete them all;
+  under the thumbnails list only the bookmarks, hide them, or delete them all;
   the arrows and Play go through just what is listed. Bookmarks are kept in
   `bookmarks.json` in the tutorial's folder.
 - **Deleting a stage**: Delete, or a right-click on its thumbnail. It asks first,
