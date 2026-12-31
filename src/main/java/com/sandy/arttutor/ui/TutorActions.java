@@ -31,7 +31,7 @@ public final class TutorActions {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, FREE_SPACE, EXIT,
         THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, GRID, PIP, PIN_DISPLAYED,
         ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
-        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL,
+        PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO,
         ABOUT
     }
 
@@ -50,6 +50,7 @@ public final class TutorActions {
         void resetView() ;
         void togglePan() ;
         void toggleZone() ;
+        void toggleVideo() ;
         void requestExit() ;
         void showAbout() ;
     }
@@ -102,6 +103,7 @@ public final class TutorActions {
         define( Id.FASTER,   "Faster",           null, model::faster,     "Up arrow" ) ;
         define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( Shown.REFERENCE ), "O; again to go back to the stage" ) ;
         define( Id.SHOW_FINAL,    "Show final painting", null, () -> model.show( Shown.FINAL ),     "F; again to go back to the stage" ) ;
+        define( Id.PLAY_VIDEO, "Play video from here", null, host::toggleVideo, "Play the video from the moment of the picture on display; again to go back (V)" ) ;
         define( Id.ABOUT, "About Art Tutor", null, host::showAbout, null ) ;
 
         icon( Id.NEW_TUTORIAL, Glyph.NEW_FILE ) ;      icon( Id.OPEN_WORKSPACE, Glyph.OPEN_FOLDER ) ;
@@ -145,6 +147,7 @@ public final class TutorActions {
         get( Id.FREE_SPACE )  .setEnabled( open ) ;
         get( Id.PIN_DISPLAYED ).setEnabled( open ) ;
         get( Id.PIP ).setEnabled( open ) ;
+        get( Id.PLAY_VIDEO ).setEnabled( model.videoFile().isPresent() ) ;
         get( Id.FOCUS_ZONE ).setEnabled( open ) ;
         get( Id.PIP ).putValue( Action.SELECTED_KEY, model.isPinShowing() ) ;
         get( Id.SHOW_ORIGINAL ).setEnabled( model.picture( Shown.REFERENCE ).isPresent() ) ;

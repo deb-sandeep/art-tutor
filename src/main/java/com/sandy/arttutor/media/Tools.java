@@ -33,6 +33,24 @@ public final class Tools {
 
     private Tools() {}
 
+    /**
+     * Starts a program whose output is read as bytes; its messages are
+     * dropped. End it with {@link #end}, which happens by itself on exit.
+     */
+    static Process start( List<String> command ) throws IOException {
+        List<String> cmd = new ArrayList<>( command ) ;
+        cmd.set( 0, find( cmd.get( 0 ) ) ) ;
+        Process p = new ProcessBuilder( cmd ).redirectInput( ProcessBuilder.Redirect.from( new File( "/dev/null" ) ) )
+                                             .redirectError( ProcessBuilder.Redirect.DISCARD ).start() ;
+        RUNNING.add( p ) ;
+        return p ;
+    }
+
+    static void end( Process p ) {
+        if( p.isAlive() ) stop( p ) ;
+        RUNNING.remove( p ) ;
+    }
+
     /** Ends a program and those it started: politely, then by force if it hasn't gone within a second. */
     private static void stop( Process p ) {
         List<ProcessHandle> all = new ArrayList<>() ;

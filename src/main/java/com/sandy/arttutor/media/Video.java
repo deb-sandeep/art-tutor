@@ -23,22 +23,35 @@ public final class Video {
 
     private Video() {}
 
-    /** What a video file holds. @param duration in seconds */
-    public record Info( double duration, int width, int height ) {}
+    /** What a video file holds. @param duration in seconds @param fps pictures per second; 0 if unknown */
+    public record Info( double duration, int width, int height, double fps ) {}
 
     /** Looks into a file. @throws IOException if it isn't a video that can be read */
     public static Info look( File video ) throws IOException {
         Map<String, String> m = new HashMap<>() ;
-        Tools.run( List.of( "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
+        Tools.run( List.of( "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,avg_frame_rate:format=duration",
                             "-of", "default=noprint_wrappers=1", video.getPath() ), l -> {
             int i = l.indexOf( '=' ) ;
             if( i > 0 ) m.put( l.substring( 0, i ), l.substring( i + 1 ).trim() ) ;
         }, () -> false ) ;
         try {
-            return new Info( Double.parseDouble( m.get( "duration" ) ), Integer.parseInt( m.get( "width" ) ), Integer.parseInt( m.get( "height" ) ) ) ;
+            return new Info( Double.parseDouble( m.get( "duration" ) ), Integer.parseInt( m.get( "width" ) ), Integer.parseInt( m.get( "height" ) ),
+                             rate( m.get( "avg_frame_rate" ) ) ) ;
         }
         catch( NumberFormatException | NullPointerException e ) {
             throw new IOException( video.getName() + " is not a video that can be read" ) ;
+        }
+    }
+
+    /** "30000/1001" as a number; 0 if it isn't one. */
+    static double rate( String s ) {
+        try {
+            String[] p = s.split( "/" ) ;
+            double r = Double.parseDouble( p[0] ) / ( p.length > 1 ? Double.parseDouble( p[1] ) : 1 ) ;
+            return r > 0 && r < 1000 ? r : 0 ;
+        }
+        catch( RuntimeException e ) {
+            return 0 ;
         }
     }
 

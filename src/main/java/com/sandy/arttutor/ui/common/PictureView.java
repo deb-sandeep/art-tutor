@@ -9,11 +9,13 @@ import java.awt.Dimension ;
 import java.awt.FontMetrics ;
 import java.awt.Graphics ;
 import java.awt.Graphics2D ;
+import java.awt.GraphicsConfiguration ;
 import java.awt.Rectangle ;
 import java.awt.RenderingHints ;
 import java.awt.event.MouseAdapter ;
 import java.awt.event.MouseEvent ;
 import java.awt.image.BufferedImage ;
+import java.awt.image.VolatileImage ;
 import java.io.File ;
 
 /**
@@ -65,6 +67,8 @@ public class PictureView extends JComponent {
     private Zone          zone = Zone.ALL ;
     private boolean       chosen, hovered ;
     private Runnable      onClick ;
+    private boolean       moving ;
+    private VolatileImage onCard ;             // the moving picture, in the graphics card's memory
 
     public PictureView( ImageStore store ) {
         this.store = store ;
@@ -95,6 +99,37 @@ public class PictureView extends JComponent {
         message = null ;
         image   = i ;
         repaint() ;
+    }
+
+    /**
+     * For pictures that change many times a second: the graphics card then
+     * does the scaling, several times faster though a little less finely.
+     */
+    public void setMoving( boolean b ) {
+        moving = b ;
+        if( !b && onCard != null ) {
+            onCard.flush() ;
+            onCard = null ;
+        }
+    }
+
+    private void drawMoving( Graphics2D g, int w, int h ) {
+        GraphicsConfiguration c = getGraphicsConfiguration() ;
+        g.setRenderingHint( RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR ) ;
+        for( int tries = 0; c != null && tries < 3; tries++ ) {
+            if( onCard == null || onCard.getWidth() != image.getWidth() || onCard.getHeight() != image.getHeight()
+                || onCard.validate( c ) == VolatileImage.IMAGE_INCOMPATIBLE ) {
+                if( onCard != null ) onCard.flush() ;
+                onCard = c.createCompatibleVolatileImage( image.getWidth(), image.getHeight() ) ;
+                onCard.validate( c ) ;
+            }
+            Graphics2D o = onCard.createGraphics() ;
+            o.drawImage( image, 0, 0, null ) ;
+            o.dispose() ;
+            g.drawImage( onCard, 0, 0, w, h, null ) ;
+            if( !onCard.contentsLost() ) return ;
+        }
+        g.drawImage( image, 0, 0, w, h, null ) ;
     }
 
     /** Text shown in place of a picture. */
@@ -184,7 +219,8 @@ public class PictureView extends JComponent {
             Graphics2D o = (Graphics2D) g.create( r.x, r.y, r.width, r.height ) ;       // clips to the zone
             int w = (int) Math.round( r.width / zone.width() ), h = (int) Math.round( r.height / zone.height() ) ;
             o.translate( -(int) Math.round( zone.x() * w ), -(int) Math.round( zone.y() * h ) ) ;
-            o.drawImage( image, 0, 0, w, h, null ) ;
+            if( moving ) drawMoving( o, w, h ) ;
+            else         o.drawImage( image, 0, 0, w, h, null ) ;
             if( overlay != null ) overlay.paint( o, w, h ) ;
             o.dispose() ;
             if( chosen || hovered && onClick != null ) {

@@ -109,4 +109,14 @@ public class MediaTest {
         assertArrayEquals( data, java.nio.file.Files.readAllBytes( moved.toPath() ) ) ;
         for( java.io.File f : new java.io.File[]{ to, moved, to.getParentFile(), dir.toFile() } ) assertTrue( f.delete() ) ;
     }
+
+    @Test
+    public void frameRatesAndVolume() {
+        assertEquals( 29.97, Video.rate( "30000/1001" ), 0.001 ) ;
+        assertEquals( 0, Video.rate( "0/0" ), 0 ) ;
+        assertEquals( 0, Video.rate( null ), 0 ) ;
+        byte[] b = { (byte) 0x18, (byte) 0xFC, (byte) 0xE8, 3 } ;       // −1000 and 1000
+        VideoPlayer.louder( b, 4, 0.5 ) ;
+        assertArrayEquals( new byte[]{ 6, -1, (byte) 250, 0 }, b ) ;    // a quarter of each
+    }
 }

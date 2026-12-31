@@ -11,6 +11,7 @@ import java.awt.KeyboardFocusManager ;
 import java.awt.event.ActionEvent ;
 import java.awt.event.KeyEvent ;
 import java.util.Map ;
+import java.util.function.IntPredicate ;
 
 import static java.util.Map.entry ;
 
@@ -24,16 +25,20 @@ final class PlayerKeys {
             entry( KeyEvent.VK_O, Id.SHOW_ORIGINAL ), entry( KeyEvent.VK_F, Id.SHOW_FINAL ),
             entry( KeyEvent.VK_EQUALS, Id.ZOOM_IN ), entry( KeyEvent.VK_PLUS, Id.ZOOM_IN ), entry( KeyEvent.VK_ADD, Id.ZOOM_IN ),
             entry( KeyEvent.VK_MINUS, Id.ZOOM_OUT ), entry( KeyEvent.VK_SUBTRACT, Id.ZOOM_OUT ), entry( KeyEvent.VK_0, Id.RESET_VIEW ),
-            entry( KeyEvent.VK_Z, Id.FOCUS_ZONE ) ) ;
+            entry( KeyEvent.VK_Z, Id.FOCUS_ZONE ),
+            entry( KeyEvent.VK_V, Id.PLAY_VIDEO ) ) ;
 
     private PlayerKeys() {}
 
-    static void install( JFrame frame, TutorActions actions ) {
+    /** @param video takes a key first while a video is playing; true if it used it */
+    static void install( JFrame frame, TutorActions actions, IntPredicate video ) {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher( e -> {
             Component c = e.getComponent() ;
             if( e.getID() != KeyEvent.KEY_PRESSED || c instanceof JTextComponent || c == null ) return false ;
             if( SwingUtilities.getWindowAncestor( c ) != frame && c != frame ) return false ;
-            return press( e, actions ) ;
+            boolean plain = !e.isMetaDown() && !e.isControlDown() && !e.isAltDown()
+                            && javax.swing.MenuSelectionManager.defaultManager().getSelectedPath().length == 0 ;
+            return plain && video.test( e.getKeyCode() ) || press( e, actions ) ;
         } ) ;
     }
 

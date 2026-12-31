@@ -118,6 +118,17 @@ public final class TutorModel {
         } ;
     }
 
+    /** The tutorial's video; empty if it wasn't kept. */
+    public Optional<File> videoFile() {
+        if( open == null || open.tutorial().source() == null || open.tutorial().source().video() == null ) return Optional.empty() ;
+        return Optional.of( new File( open.folder(), open.tutorial().source().video() ) ).filter( File::isFile ) ;
+    }
+
+    /** Stops playing the stages. */
+    public void pause() {
+        setPlaying( false ) ;
+    }
+
     /** The image file on display; empty with no tutorial open. */
     public Optional<File> displayedFile() {
         return picture( shown ).map( p -> open.file( p ) ) ;

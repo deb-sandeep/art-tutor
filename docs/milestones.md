@@ -13,6 +13,7 @@
 ## 1.2 — wizard fixes
 - The final painting is found inside its paper; both crops must be confirmed
 - Tutorials without an original
+- The video plays in the display, from any stage
 - Free up space: archive, uncropped frames and video to the Trash
 - Video files already on the computer; frames of the video shown during the download
 - Pinch to zoom; zoom and pan inside the picture-in-picture window

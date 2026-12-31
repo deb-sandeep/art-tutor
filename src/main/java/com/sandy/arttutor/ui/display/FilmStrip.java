@@ -12,6 +12,7 @@ import com.sandy.arttutor.ui.theme.UiKeys ;
 import javax.swing.DefaultListModel ;
 import javax.swing.JComponent ;
 import javax.swing.JList ;
+import javax.swing.JMenuItem ;
 import javax.swing.JPopupMenu ;
 import javax.swing.JScrollPane ;
 import javax.swing.ListCellRenderer ;
@@ -50,7 +51,8 @@ public class FilmStrip extends JScrollPane {
     private final ImageStore                thumbs   = new ImageStore( 640, 250 ) ;
     private final TutorModel                model ;
 
-    public FilmStrip( TutorModel model ) {
+    /** @param onPlayVideo called to play the video from the stage on display */
+    public FilmStrip( TutorModel model, Runnable onPlayVideo ) {
         super( ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS ) ;
         this.model = model ;
         list.setLayoutOrientation( JList.HORIZONTAL_WRAP ) ;
@@ -68,7 +70,7 @@ public class FilmStrip extends JScrollPane {
         } ) ;
         setViewportView( list ) ;
         setBorder( javax.swing.BorderFactory.createEmptyBorder() ) ;
-        list.setComponentPopupMenu( menu() ) ;
+        list.setComponentPopupMenu( menu( onPlayVideo ) ) ;
         setPreferredSize( new Dimension( 300, DEFAULT_HEIGHT ) ) ;
         setMinimumSize( new Dimension( 100, MIN_HEIGHT ) ) ;
         getViewport().addComponentListener( new ComponentAdapter() {
@@ -106,16 +108,23 @@ public class FilmStrip extends JScrollPane {
         getHorizontalScrollBar().setUnitIncrement( w / 2 ) ;
     }
 
-    private JPopupMenu menu() {
+    private JPopupMenu menu( Runnable onPlayVideo ) {
         int[] at = { -1 } ;
+        JMenuItem video = new JMenuItem( "Play video from here" ) ;
         JPopupMenu m = new JPopupMenu() {
             @Override
             public void show( Component c, int x, int y ) {
+                video.setEnabled( model.videoFile().isPresent() ) ;
                 at[0] = list.locationToIndex( new Point( x, y ) ) ;
                 if( at[0] >= 0 && list.getCellBounds( at[0], at[0] ).contains( x, y ) ) super.show( c, x, y ) ;
             }
         } ;
         m.add( "Show in picture-in-picture" ).addActionListener( e -> model.pin( new Pin( Shown.STAGE, at[0] ) ) ) ;
+        video.addActionListener( e -> {
+            model.showStage( at[0] ) ;
+            onPlayVideo.run() ;
+        } ) ;
+        m.add( video ) ;
         return m ;
     }
 

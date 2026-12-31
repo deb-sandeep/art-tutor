@@ -28,6 +28,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
 | O, F | Show the original / final painting; again to go back to the stage |
 | G | Grid on / off; its colour and number of squares are in the display's header |
 | P | Picture-in-picture on / off |
+| V | Play the video from the picture on display; again to go back |
 | Z | Focus zone: drag over a part of the picture; again for the whole picture |
 | + − 0 | Zoom in / out / show the whole picture (or pinch, or ⌘ and scroll) |
 | ⇧⌘↩ | Display over the whole window |
@@ -41,6 +42,9 @@ and run its `arttutor` script. `mvn test` runs the tests.
   or its edges to resize it. Point at it for buttons to zoom, reset and close;
   once zoomed in, drag the picture to move about in it, and the bar at the top
   to move the window.
+- **Video**: V, or a right-click on a thumbnail, plays the video from that
+  picture's moment, in its place. Space pauses, ← → skip 10 seconds, Home goes back
+  to where it started and Esc closes it. Clicking a thumbnail jumps to its moment. "Painting only" hides the table and palette.
 - **Focus zone**: only the part you chose is shown, filling the display, in
   every stage, the original, the final painting and the small window. It is kept
   for each tutorial.

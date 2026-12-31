@@ -1,6 +1,11 @@
 package com.sandy.arttutor.ui.display;
 
+import com.sandy.arttutor.core.Pt ;
+import com.sandy.arttutor.core.Quad ;
 import com.sandy.arttutor.core.TimeCode ;
+import com.sandy.arttutor.core.Tutorial.Picture ;
+import com.sandy.arttutor.media.Video ;
+import com.sandy.arttutor.media.VideoPlayer ;
 import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
@@ -10,6 +15,7 @@ import com.sandy.arttutor.ui.TutorActions.Id ;
 import com.sandy.arttutor.ui.common.Icons ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.common.ImageStore ;
+import com.sandy.arttutor.ui.common.LatestTask ;
 import com.sandy.arttutor.ui.common.PictureView.Zone ;
 import com.sandy.arttutor.ui.common.Pinch ;
 import com.sandy.arttutor.ui.common.Prefs ;
@@ -33,6 +39,10 @@ import java.awt.Dimension ;
 import java.awt.FlowLayout ;
 import java.awt.Graphics ;
 import java.awt.Point ;
+import java.awt.event.KeyEvent ;
+import java.awt.image.BufferedImage ;
+import java.io.File ;
+import java.util.concurrent.atomic.AtomicReference ;
 import java.util.prefs.Preferences ;
 
 /** The picture on display, large, with its grid; the player's controls and the film strip under it. */
@@ -60,13 +70,25 @@ public class DisplayPanel extends SectionPanel {
     private final JLabel       speed = new JLabel() ;
     private GridOptions        grid ;
 
+    private static final int   VIDEO_WIDTH = 1920 ;
+    private static final String PREF_VOLUME = "videoVolume", PREF_PAINTING_ONLY = "videoPaintingOnly" ;
+    private final ZoomView     screen ;                 // the video, in place of the view while it is visible
+    private final VideoBar     videoBar ;
+    private final JPanel       stageBar ;
+    private final JPanel       bars = new JPanel( new BorderLayout() ) ;
+    private final LatestTask<Video.Info> look = new LatestTask<>( false ) ;
+    private VideoPlayer        player ;                 // null unless the video is on
+    private Video.Info         videoSize ;
+    private double             videoStart, videoTime ;
+    private boolean            videoPlaying, videoEnded ;
+
     public DisplayPanel( TutorModel model, TutorActions actions, ImageStore store ) {
         super( "Display" ) ;
         this.model = model ;
         this.store = store ;
         this.actions = actions ;
         grid  = GridOptions.load( prefs ) ;
-        strip = new FilmStrip( model ) ;
+        strip = new FilmStrip( model, this::playVideo ) ;
 
         view = new ZoomView( store, this::lookChanged, this::setZone ) ;
         view.setOverlay( ( g, w, h ) -> grid.paint( g, w, h ) ) ;
@@ -86,7 +108,12 @@ public class DisplayPanel extends SectionPanel {
         pip.setComponentPopupMenu( pipMenu( model ) ) ;
         JPopupMenu keep = new JPopupMenu() ;
         keep.add( actions.get( Id.PIN_DISPLAYED ) ) ;
+        keep.add( actions.get( Id.PLAY_VIDEO ) ) ;
         view.setComponentPopupMenu( keep ) ;
+
+        screen = new ZoomView( store, this::lookChanged, z -> {} ) ;
+        screen.setVisible( false ) ;
+        videoBar = new VideoBar( controls(), prefs.getDouble( PREF_VOLUME, 1 ), prefs.getBoolean( PREF_PAINTING_ONLY, false ) ) ;
 
         JPanel easel = new JPanel( null ) {
             @Override
@@ -97,6 +124,7 @@ public class DisplayPanel extends SectionPanel {
             @Override
             public void doLayout() {
                 view.setBounds( MARGIN, MARGIN, Math.max( 0, getWidth() - 2 * MARGIN ), Math.max( 0, getHeight() - 2 * MARGIN ) ) ;
+                screen.setBounds( view.getBounds() ) ;
                 pip.setBounds( pip.getPlace().in( getWidth(), getHeight(), pip.aspect() ) ) ;
             }
 
@@ -110,6 +138,7 @@ public class DisplayPanel extends SectionPanel {
         easel.setMinimumSize( new Dimension( 200, 120 ) ) ;
         easel.add( pip ) ;                        // first, so on top
         easel.add( view ) ;
+        easel.add( screen ) ;                     // only one of the two is visible
         java.awt.event.MouseAdapter focus = new java.awt.event.MouseAdapter() {
             @Override
             public void mousePressed( java.awt.event.MouseEvent e ) {
@@ -118,9 +147,12 @@ public class DisplayPanel extends SectionPanel {
         } ;
         easel.addMouseListener( focus ) ;
         view.addMouseListener( focus ) ;
+        screen.addMouseListener( focus ) ;
 
         JPanel south = new JPanel( new BorderLayout() ) ;
-        south.add( transport( actions ), BorderLayout.NORTH ) ;
+        stageBar = transport( actions ) ;
+        bars.add( stageBar ) ;
+        south.add( bars, BorderLayout.NORTH ) ;
         south.add( strip, BorderLayout.CENTER ) ;
 
         stripHeight = Math.max( FilmStrip.MIN_HEIGHT, prefs.getInt( PREF_STRIP, FilmStrip.DEFAULT_HEIGHT ) ) ;
@@ -138,6 +170,11 @@ public class DisplayPanel extends SectionPanel {
         setMinimumSize( new Dimension( 420, 300 ) ) ;
 
         model.addListener( e -> {
+            if( e instanceof TutorEvent.TutorialOpened ) closeVideo() ;
+            else if( e instanceof TutorEvent.PictureChanged c && isVideo() ) {
+                if( c.shown() == Shown.STAGE ) jumpToStage() ;
+                else                           closeVideo() ;
+            }
             if( e instanceof TutorEvent.TutorialOpened o && o.entry() != null ) {
                 view.setSelecting( false ) ;
                 showZone( Zone.parse( prefs.node( PREF_ZONES ).get( zoneKey(), "" ) ) ) ;
@@ -160,6 +197,7 @@ public class DisplayPanel extends SectionPanel {
         getActionMap().put( "stopSelecting", new AbstractAction() {
             @Override
             public void actionPerformed( java.awt.event.ActionEvent e ) {
+                if( isVideo() ) closeVideo() ;
                 view.setSelecting( false ) ;
                 showTitle() ;
             }
@@ -190,6 +228,9 @@ public class DisplayPanel extends SectionPanel {
         t.add( Box.createHorizontalStrut( 6 ) ) ;
         t.add( gridControls ) ;
         t.add( Box.createHorizontalGlue() ) ;
+        JButton v = new JButton( actions.get( Id.PLAY_VIDEO ) ) ;
+        v.setFocusable( false ) ;
+        t.add( v ) ;
         return t ;
     }
 
@@ -200,9 +241,192 @@ public class DisplayPanel extends SectionPanel {
         }
     }
 
-    public void zoom( int steps )  { view.zoom( steps ) ; }
-    public void resetView()        { view.setLook( ZoomView.Look.WHOLE ) ; }
-    public void togglePan()        { view.setPanning( !view.isPanning() ) ; }
+    public void zoom( int steps )  { onShow().zoom( steps ) ; }
+    public void resetView()        { onShow().setLook( ZoomView.Look.WHOLE ) ; }
+
+    public void togglePan() {
+        boolean on = !view.isPanning() ;
+        view.setPanning( on ) ;
+        screen.setPanning( on ) ;
+    }
+
+    // ---------------- The video ----------------
+
+    private boolean isVideo() {
+        return screen.isVisible() ;
+    }
+
+    private ZoomView onShow() {
+        return isVideo() ? screen : view ;
+    }
+
+    public void toggleVideo() {
+        if( isVideo() ) closeVideo() ;
+        else            playVideo() ;
+    }
+
+    /** Plays the video in place of the picture on display, from that picture's moment. */
+    private void playVideo() {
+        Picture p = model.picture( model.getShown() ).orElse( null ) ;
+        File file = model.videoFile().orElse( null ) ;
+        if( p == null || file == null ) return ;
+        closeVideo() ;
+        model.pause() ;
+        view.setSelecting( false ) ;
+        videoStart = p.time() ;
+        screen.setMessage( "Opening the video…" ) ;
+        screen.setLook( ZoomView.Look.WHOLE ) ;
+        showVideo( true ) ;
+        videoBar.setPaintingOnlyPossible( model.getStages().get( model.getStage() ).quad() != null ) ;
+        setSubtitle( "Video" ) ;
+        look.start( file, c -> Video.look( file ), i -> {
+            videoSize = i ;
+            applyPaintingOnly() ;
+            videoBar.setDuration( i.duration() ) ;
+            VideoPlayer[] made = { null } ;
+            player = made[0] = new VideoPlayer( file, i, VIDEO_WIDTH, new VideoPlayer.Listener() {
+                private final AtomicReference<Runnable> next = new AtomicReference<>() ;
+
+                @Override
+                public void frame( BufferedImage image, double time ) {
+                    // Only the latest is drawn if the screen can't keep up
+                    if( next.getAndSet( () -> showFrame( image, time ) ) == null ) SwingUtilities.invokeLater( () -> {
+                        Runnable r = next.getAndSet( null ) ;
+                        if( player == made[0] ) r.run() ;
+                    } ) ;
+                }
+
+                @Override
+                public void ended( String problem ) {
+                    SwingUtilities.invokeLater( () -> {
+                        if( player != made[0] ) return ;
+                        videoEnded = true ;
+                        setVideoPlaying( false ) ;
+                        if( problem != null ) screen.setMessage( problem ) ;
+                    } ) ;
+                }
+            } ) ;
+            player.setVolume( prefs.getDouble( PREF_VOLUME, 1 ) ) ;
+            setVideoPlaying( true ) ;
+            seek( videoStart ) ;
+        }, e -> screen.setMessage( "The video can't be played.\n" + e.getMessage() ) ) ;
+    }
+
+    private void showFrame( BufferedImage image, double time ) {
+        videoTime = time ;
+        screen.setImage( image ) ;
+        videoBar.setTime( time ) ;
+        setSubtitle( "Video · " + TimeCode.label( Math.floor( time ) ) ) ;
+    }
+
+    /** Another stage was chosen, e.g. in the film strip, while the video is on: the video goes to its moment. */
+    private void jumpToStage() {
+        videoStart = model.getStages().get( model.getStage() ).time() ;
+        videoBar.setPaintingOnlyPossible( model.getStages().get( model.getStage() ).quad() != null ) ;
+        applyPaintingOnly() ;                     // the paper may have moved
+        seek( videoStart ) ;                      // if the video is still opening, it starts there
+    }
+
+    /** Back to the picture on display before, or the stage chosen since. */
+    public void closeVideo() {
+        look.cancel() ;
+        if( player != null ) player.stop() ;
+        player = null ;
+        if( !isVideo() ) return ;
+        showVideo( false ) ;
+        screen.setImage( null ) ;
+        showTitle() ;
+    }
+
+    private void showVideo( boolean on ) {
+        screen.setVisible( on ) ;
+        view.setVisible( !on ) ;
+        screen.setMoving( on ) ;
+        bars.removeAll() ;
+        bars.add( on ? videoBar : stageBar ) ;
+        bars.revalidate() ;
+        bars.repaint() ;
+        applyStripHeight() ;                      // the two bars differ in height; the thumbnails shouldn't change
+        actions.get( Id.PLAY_VIDEO ).putValue( javax.swing.Action.NAME, on ? "Back to stages" : "Play video from here" ) ;
+        actions.get( Id.FOCUS_ZONE ).setEnabled( !on && model.getOpen() != null ) ;
+        lookChanged() ;
+    }
+
+    private void setVideoPlaying( boolean p ) {
+        videoPlaying = p ;
+        videoBar.setPlaying( p ) ;
+    }
+
+    private void seek( double t ) {
+        if( player == null ) return ;
+        videoTime  = Math.max( 0, Math.min( player.duration() - 0.5, t ) ) ;
+        videoEnded = false ;
+        player.play( videoTime, !videoPlaying ) ;
+        videoBar.setTime( videoTime ) ;
+    }
+
+    private VideoBar.Control controls() {
+        return new VideoBar.Control() {
+            @Override
+            public void togglePlay() {
+                if( player == null ) return ;
+                setVideoPlaying( !videoPlaying ) ;
+                if( videoEnded ) seek( videoStart ) ;
+                else             player.setPaused( !videoPlaying ) ;
+            }
+
+            @Override public void seek( double time ) { DisplayPanel.this.seek( time ) ; }
+            @Override public void skip( double by )   { DisplayPanel.this.seek( videoTime + by ) ; }
+            @Override public void restart()           { DisplayPanel.this.seek( videoStart ) ; }
+
+            @Override
+            public void setVolume( double v ) {
+                prefs.putDouble( PREF_VOLUME, v ) ;
+                if( player != null ) player.setVolume( v ) ;
+            }
+
+            @Override
+            public void setPaintingOnly( boolean b ) {
+                prefs.putBoolean( PREF_PAINTING_ONLY, b ) ;
+                applyPaintingOnly() ;
+            }
+        } ;
+    }
+
+    /** Shows the part of the video the current stage was cut from, and in it the focus zone; or all of it. */
+    private void applyPaintingOnly() {
+        Quad q = model.getOpen() == null ? null : model.getStages().get( model.getStage() ).quad() ;
+        boolean on = prefs.getBoolean( PREF_PAINTING_ONLY, false ) && q != null && videoSize != null ;
+        screen.setZone( on ? within( q, videoSize, view.getZone() ) : Zone.ALL ) ;
+    }
+
+    /** The part of a video frame that a zone of the picture cut from it covers. */
+    static Zone within( Quad q, Video.Info frame, Zone zone ) {
+        double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9 ;
+        for( Pt c : q.corners() ) {
+            x0 = Math.min( x0, c.x() ) ; x1 = Math.max( x1, c.x() ) ;
+            y0 = Math.min( y0, c.y() ) ; y1 = Math.max( y1, c.y() ) ;
+        }
+        double w = x1 - x0, h = y1 - y0 ;
+        double l = Math.max( 0, ( x0 + zone.x() * w ) / frame.width() ),  r = Math.min( 1, ( x0 + ( zone.x() + zone.width() ) * w ) / frame.width() ) ;
+        double t = Math.max( 0, ( y0 + zone.y() * h ) / frame.height() ), b = Math.min( 1, ( y0 + ( zone.y() + zone.height() ) * h ) / frame.height() ) ;
+        return r - l > 0.01 && b - t > 0.01 ? new Zone( l, t, r - l, b - t ) : Zone.ALL ;
+    }
+
+    /** A plain key pressed while the video is on. @return true if it was for the video */
+    public boolean videoKey( int code ) {
+        if( !isVideo() ) return false ;
+        VideoBar.Control c = controls() ;
+        switch( code ) {
+            case KeyEvent.VK_SPACE -> c.togglePlay() ;
+            case KeyEvent.VK_LEFT  -> c.skip( -VideoBar.SKIP ) ;
+            case KeyEvent.VK_RIGHT -> c.skip( VideoBar.SKIP ) ;
+            case KeyEvent.VK_HOME  -> c.restart() ;
+            case KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_END, KeyEvent.VK_Z -> { }       // for the stages only
+            default -> { return false ; }
+        }
+        return true ;
+    }
 
     /** Starts drawing a focus zone; or, if there is one or it is being drawn, goes back to the whole picture. */
     public void toggleZone() {
@@ -232,14 +456,14 @@ public class DisplayPanel extends SectionPanel {
     }
 
     private void lookChanged() {
-        ZoomView.Look l = view.getLook() ;
+        ZoomView.Look l = onShow().getLook() ;
         zoom.setText( Math.round( l.zoom() * 100 ) + "%" ) ;
         actions.get( Id.ZOOM_IN )   .setEnabled( l.zoom() < ZoomView.MAX ) ;
         actions.get( Id.ZOOM_OUT )  .setEnabled( l.zoom() > 1 ) ;
         actions.get( Id.RESET_VIEW ).setEnabled( l.zoom() > 1 ) ;
         actions.get( Id.FOCUS_ZONE ).putValue( javax.swing.Action.SELECTED_KEY, view.isSelecting() || !view.getZone().equals( Zone.ALL ) ) ;
         actions.get( Id.PAN ).putValue( javax.swing.Action.SELECTED_KEY, view.isPanning() ) ;
-        prefs.put( PREF_LOOK, l.toText() ) ;
+        prefs.put( PREF_LOOK, view.getLook().toText() ) ;
         prefs.putBoolean( PREF_PAN, view.isPanning() ) ;
     }
 
@@ -333,7 +557,7 @@ public class DisplayPanel extends SectionPanel {
     }
 
     private void showTitle() {
-        if( model.getOpen() == null ) return ;
+        if( model.getOpen() == null || isVideo() ) return ;
         int i = model.getStage(), n = model.getStages().size() ;
         String t = ( model.getShown() == Shown.STAGE
                      ? "Stage " + ( i + 1 ) + " of " + n + " · " + TimeCode.label( model.getStages().get( i ).time() ) + " in the video"

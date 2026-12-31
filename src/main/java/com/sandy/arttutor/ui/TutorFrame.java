@@ -83,7 +83,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         model.setSecondsPerPicture( prefs.getDouble( PREF_SPEED, model.getSecondsPerPicture() ) ) ;
         model.setPinShowing( prefs.getBoolean( PREF_PIP, false ) ) ;
         new Player( model ) ;
-        PlayerKeys.install( this, actions ) ;
+        PlayerKeys.install( this, actions, display::videoKey ) ;
 
         JPanel content = new JPanel( new BorderLayout() ) ;
         content.add( panes, BorderLayout.CENTER ) ;
@@ -251,6 +251,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     }
 
     private void freeSpace( Entry e ) {
+        display.closeVideo() ;                    // its file may be about to go
         if( FreeSpace.ask( this, e ) ) model.refresh() ;
     }
 
@@ -259,6 +260,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     @Override public void zoom( int steps )          { display.zoom( steps ) ; }
     @Override public void resetView()                { display.resetView() ; }
     @Override public void toggleZone()               { display.toggleZone() ; }
+    @Override public void toggleVideo()              { display.toggleVideo() ; }
     @Override public void togglePan()                { display.togglePan() ; }
     @Override public void showAllPanes()             { panes.showAll() ; }
 
