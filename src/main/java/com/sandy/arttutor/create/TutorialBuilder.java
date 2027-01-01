@@ -8,6 +8,7 @@ import com.sandy.arttutor.create.Draft.Frame ;
 import com.sandy.arttutor.image.PaperCrop ;
 import com.sandy.arttutor.image.Pictures ;
 import com.sandy.arttutor.io.DraftFile ;
+import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.io.TutorialFile ;
 
 import java.awt.image.BufferedImage ;
@@ -19,6 +20,7 @@ import java.nio.file.StandardCopyOption ;
 import java.util.ArrayList ;
 import java.util.Comparator ;
 import java.util.List ;
+import java.util.Set ;
 import java.util.concurrent.CancellationException ;
 import java.util.function.BooleanSupplier ;
 import java.util.function.DoubleConsumer ;
@@ -76,6 +78,11 @@ public final class TutorialBuilder {
         Files.move( tmp, frames ) ;
         int n = ref == null ? 0 : 1 ;             // the final painting's place in the list
         Tutorial t = new Tutorial( d.title(), d.source(), ref == null ? null : pics.get( 0 ), pics.get( n ), pics.subList( n + 1, pics.size() ) ) ;
+        if( d.sketch() != null ) {
+            double at = d.sketch().time ;
+            String image = t.stages().stream().filter( p -> p.time() == at ).findFirst().orElseThrow().image() ;
+            PaintingsFile.write( d.folder(), new PaintingsFile.Choice( image, Set.of(), Set.of() ) ) ;
+        }
         TutorialFile.write( d.folder(), t ) ;
         DraftFile.delete( d.folder() ) ;
         delete( d.workDir().toPath() ) ;

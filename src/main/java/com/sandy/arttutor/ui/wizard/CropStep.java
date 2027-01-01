@@ -83,7 +83,7 @@ class CropStep implements WizardStep {
             return switch( role ) {
                 case ORIGINAL -> "Original" ;
                 case FINAL    -> "Final painting" ;
-                case STAGE    -> TimeCode.label( frame.time ) ;
+                case STAGE    -> ( frame.sketch ? "Sketch, " : "" ) + TimeCode.label( frame.time ) ;
             } ;
         }
     }

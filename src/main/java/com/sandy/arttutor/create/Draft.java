@@ -26,6 +26,7 @@ public final class Draft {
         public final int index ;
         public double    time ;
         public boolean   keep, reference, finished ;
+        public boolean   sketch ;          // the drawing before any paint; always a stage
 
         public Quad    quad ;              // the paper in this frame, as a stage; null until found
         public boolean anchor ;            // the user set quad by hand, so other frames follow from it
@@ -41,7 +42,11 @@ public final class Draft {
         }
 
         public boolean isUsed() {
-            return keep || reference || finished ;
+            return isStage() || reference || finished ;
+        }
+
+        public boolean isStage() {
+            return keep || sketch ;
         }
 
         /** Moves to another moment nearby; what was found in the old picture no longer holds. */
@@ -190,6 +195,7 @@ public final class Draft {
             f.keep          = o.keep      || there != null && there.keep ;
             f.reference     = o.reference || there != null && there.reference ;
             f.finished      = o.finished  || there != null && there.finished ;
+            f.sketch        = o.sketch    || there != null && there.sketch ;
             f.quad          = o.quad ;
             f.anchor        = o.anchor ;
             f.unsure        = o.unsure ;
@@ -211,10 +217,10 @@ public final class Draft {
         return frames.values().stream().filter( f -> f.keep ).toList() ;
     }
 
-    /** The frames kept as stages, by time, one per moment. */
+    /** The frames kept as stages and the sketch, by time, one per moment. */
     public List<Frame> stages() {
         List<Frame> l = new ArrayList<>() ;
-        frames.values().stream().filter( f -> f.keep ).sorted( Comparator.comparingDouble( f -> f.time ) ).forEach( f -> {
+        frames.values().stream().filter( Frame::isStage ).sorted( Comparator.comparingDouble( f -> f.time ) ).forEach( f -> {
             if( l.isEmpty() || l.get( l.size() - 1 ).time != f.time ) l.add( f ) ;
         } ) ;
         return l ;
@@ -222,6 +228,23 @@ public final class Draft {
 
     public Frame reference() {
         return frames.values().stream().filter( f -> f.reference ).findFirst().orElse( null ) ;
+    }
+
+    /** The frame marked as the sketch; null for none, which is fine. */
+    public Frame sketch() {
+        return frames.values().stream().filter( f -> f.sketch ).findFirst().orElse( null ) ;
+    }
+
+    /** Makes f the sketch, in place of any other, which stays as a stage; if it already is, it is only a stage again. */
+    public void toggleSketch( Frame f ) {
+        boolean on = !f.sketch ;
+        Frame was = sketch() ;
+        if( was != null ) {
+            was.sketch = false ;
+            was.keep   = true ;
+        }
+        f.sketch = on ;
+        f.keep   = !on ;
     }
 
     public Frame finished() {

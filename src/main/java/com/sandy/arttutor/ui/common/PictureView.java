@@ -178,9 +178,11 @@ public class PictureView extends JComponent {
         repaint() ;
     }
 
-    /** Makes the picture clickable. */
+    /** Makes the picture clickable, or changes what a click does. */
     public void setOnClick( Runnable r ) {
+        boolean already = onClick != null ;
         onClick = r ;
+        if( already ) return ;
         setCursor( Cursor.getPredefinedCursor( Cursor.HAND_CURSOR ) ) ;
         MouseAdapter m = new MouseAdapter() {
             @Override public void mousePressed( MouseEvent e ) {

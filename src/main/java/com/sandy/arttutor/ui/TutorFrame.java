@@ -1,6 +1,7 @@
 package com.sandy.arttutor.ui;
 
 import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.model.Listing ;
 import com.sandy.arttutor.io.Stages ;
 import com.sandy.arttutor.core.TimeCode ;
@@ -108,6 +109,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
                 display.requestFocusInWindow() ;
             }
             if( e instanceof TutorEvent.BookmarksChanged b && b.edited() ) saveBookmarks() ;
+            if( e instanceof TutorEvent.PaintingsChanged ) savePaintings() ;
             saveSoon.restart() ;
         } ) ;
         // Saved shortly after every change, not only on exit, so that nothing is lost if the app is stopped
@@ -342,6 +344,15 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         }
         catch( IOException e ) {
             JOptionPane.showMessageDialog( this, "Could not save the bookmarks: " + e.getMessage(), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
+        }
+    }
+
+    private void savePaintings() {
+        try {
+            PaintingsFile.write( model.getOpen().folder(), model.getPaintingsChoice() ) ;
+        }
+        catch( IOException e ) {
+            JOptionPane.showMessageDialog( this, "Could not save the choice of paintings: " + e.getMessage(), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
         }
     }
 

@@ -6,6 +6,7 @@ import com.sandy.arttutor.core.Tutorial.Source ;
 import com.sandy.arttutor.create.Draft.Frame ;
 import com.sandy.arttutor.image.Pictures ;
 import com.sandy.arttutor.io.DraftFile ;
+import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.io.Workspace ;
 import org.junit.Before ;
 import org.junit.Rule ;
@@ -89,5 +90,19 @@ public class TutorialBuilderTest {
         assertEquals( 15.8, d.stages().get( 1 ).time, 0 ) ;
         assertEquals( 10, d.frame( 5 ).time, 0 ) ;
         assertNotNull( d.stages().get( 0 ).quad ) ;
+    }
+
+    @Test
+    public void theSketchIsAStageAndIsRemembered() throws Exception {
+        d.toggleSketch( d.frame( 3 ) ) ;
+        d.toggleSketch( d.frame( 2 ) ) ;
+        assertTrue( "the one before is still a stage", d.frame( 3 ).keep && !d.frame( 3 ).sketch ) ;
+        DraftFile.write( d ) ;
+        d = DraftFile.read( tmp.getRoot() ) ;
+        d.rescanned( 2.5 ) ;
+        assertEquals( 10, d.sketch().time, 0 ) ;
+        Tutorial t = TutorialBuilder.build( d, p -> {}, () -> false ) ;
+        assertEquals( 3, t.stages().size() ) ;
+        assertEquals( t.stages().get( 0 ).image(), PaintingsFile.read( tmp.getRoot() ).sketch() ) ;
     }
 }

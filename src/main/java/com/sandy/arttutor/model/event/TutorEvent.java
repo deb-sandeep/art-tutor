@@ -27,6 +27,9 @@ public sealed interface TutorEvent {
     /** Other stages are listed. @param edited true if the bookmarks or stages changed, false if only the choice of which to list */
     record BookmarksChanged( boolean edited ) implements TutorEvent {}
 
+    /** A picture was put in the Paintings panel, taken out, shown or hidden there, or the stages were renumbered. */
+    record PaintingsChanged() implements TutorEvent {}
+
     /** Playback started, stopped or changed speed. */
     record PlaybackChanged( boolean playing, double secondsPerPicture ) implements TutorEvent {}
 }

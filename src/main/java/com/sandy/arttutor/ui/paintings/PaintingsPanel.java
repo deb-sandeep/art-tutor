@@ -1,7 +1,8 @@
 package com.sandy.arttutor.ui.paintings;
 
 import com.formdev.flatlaf.FlatClientProperties ;
-import com.sandy.arttutor.model.Pin ;
+import com.sandy.arttutor.model.Painting ;
+import com.sandy.arttutor.model.Painting.Kind ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
@@ -13,64 +14,111 @@ import com.sandy.arttutor.ui.theme.UiKeys ;
 import javax.swing.JLabel ;
 import javax.swing.JPanel ;
 import javax.swing.JPopupMenu ;
+import javax.swing.JToggleButton ;
 import java.awt.Dimension ;
 import java.awt.Graphics ;
-import java.util.EnumMap ;
+import java.util.ArrayList ;
+import java.util.HashMap ;
 import java.util.List ;
 import java.util.Map ;
 
 /**
- * The original above the final painting. Both grow and shrink with the
- * panel's width, up to what fits its height, so both are always in view.
- * Clicking one shows it in the display panel; clicking again goes back. A
- * tutorial without an original has the final painting alone.
+ * The original, the sketch, the final painting and the stages the user has
+ * added, one above the other. They grow and shrink with the panel so that all
+ * are in view; when there are many, in columns. Clicking one shows it in the
+ * display panel; clicking again goes back. The buttons underneath show and
+ * hide each.
  */
 public class PaintingsPanel extends SectionPanel {
 
-    private static final int PAD = 8, CAPTION_GAP = 2, GROUP_GAP = 14 ;
+    private static final int PAD = 8, CAPTION_GAP = 2, GROUP_GAP = 14, CHIP_GAP = 5 ;
+    private static final int FRAME = 10 ;                      // the views' own room for their outlines
 
-    private final Map<Shown, PictureView> views    = new EnumMap<>( Shown.class ) ;
-    private final Map<Shown, JLabel>      captions = new EnumMap<>( Shown.class ) ;
+    /** One painting and what shows it. */
+    private record Row( Painting painting, PictureView view, JLabel caption, JToggleButton chip ) {}
+
+    private final TutorModel  model ;
+    private final ImageStore  store ;
+    private final Body        body  = new Body() ;
+    private final JLabel      empty = new JLabel( "All are hidden", JLabel.CENTER ) ;
+    private List<Row>         rows  = List.of() ;
+    private final Map<String, PictureView> views = new HashMap<>() ;       // by key, kept so that they don't flash
 
     public PaintingsPanel( TutorModel model, ImageStore store ) {
         super( "Paintings" ) ;
-        Stack body = new Stack() ;
-        for( Shown s : new Shown[]{ Shown.REFERENCE, Shown.FINAL } ) {
-            PictureView v = new PictureView( store ) ;
-            v.setOnClick( () -> model.show( s ) ) ;
-            v.setToolTipText( "Show in the display panel; click again to go back to the stage. Right-click to open it in a small window." ) ;
-            JPopupMenu menu = new JPopupMenu() ;
-            menu.add( "Open in a small window" ).addActionListener( e -> model.pin( new Pin( s, 0 ) ) ) ;
-            v.setComponentPopupMenu( menu ) ;
-            JLabel l = new JLabel( s.title() ) ;
-            l.putClientProperty( FlatClientProperties.STYLE_CLASS, "small" ) ;
-            views.put( s, v ) ;
-            captions.put( s, l ) ;
-            body.add( l ) ;
-            body.add( v ) ;
-        }
+        this.model = model ;
+        this.store = store ;
         setBody( body ) ;
         setMinimumSize( new Dimension( 140, 80 ) ) ;
         model.addListener( e -> {
             if( e instanceof TutorEvent.TutorialOpened ) {
-                views.forEach( ( s, v ) -> v.setFile( model.picture( s ).map( p -> model.getOpen().file( p ) ).orElse( null ) ) ) ;
-                for( Shown s : views.keySet() ) {
-                    boolean has = model.getOpen() == null || model.picture( s ).isPresent() ;
-                    views.get( s ).setVisible( has ) ;
-                    captions.get( s ).setVisible( has ) ;
-                }
-                body.revalidate() ;
+                views.clear() ;
+                fill() ;
             }
-            else if( e instanceof TutorEvent.PictureChanged p ) {
-                views.forEach( ( s, v ) -> v.setChosen( s == p.shown() ) ) ;
-            }
+            else if( e instanceof TutorEvent.PaintingsChanged ) fill() ;
+            else if( e instanceof TutorEvent.PictureChanged )   showChosen() ;
         } ) ;
     }
 
-    /** Lays the two pictures out at one width, centred top to bottom. */
-    private final class Stack extends JPanel {
+    private void fill() {
+        body.removeAll() ;
+        List<Row> l = new ArrayList<>() ;
+        for( Painting p : model.getPaintings() ) {
+            boolean seen = model.isPaintingVisible( p ) ;
+            PictureView v = views.computeIfAbsent( p.key(), k -> new PictureView( store ) ) ;
+            v.setOnClick( () -> model.show( p ) ) ;       // again: the stage may have another number now
+            v.setToolTipText( "Show in the display panel; click again to go back. Right-click for more." ) ;
+            v.setComponentPopupMenu( menu( p ) ) ;
+            JLabel c = new JLabel( p.title() ) ;
+            c.putClientProperty( FlatClientProperties.STYLE_CLASS, "small" ) ;
+            JToggleButton b = new JToggleButton( p.kind() == Kind.FINAL ? "Final" : p.title(), seen ) ;
+            b.putClientProperty( FlatClientProperties.STYLE_CLASS, "small" ) ;
+            b.putClientProperty( FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_ROUND_RECT ) ;
+            b.putClientProperty( FlatClientProperties.STYLE, "selectedBackground: $" + UiKeys.CHOSEN + "; selectedForeground: $" + UiKeys.CHOSEN_TEXT ) ;      // filled like the tags
+            b.setFocusable( false ) ;
+            b.setToolTipText( ( seen ? "Hide " : "Show " ) + name( p ) ) ;
+            b.addActionListener( e -> model.setPaintingVisible( p, b.isSelected() ) ) ;
+            b.setComponentPopupMenu( menu( p ) ) ;
+            l.add( new Row( p, v, c, b ) ) ;
+            body.add( b ) ;
+            if( !seen ) continue ;
+            v.setFile( model.getOpen().file( p.picture() ) ) ;
+            body.add( c ) ;
+            body.add( v ) ;
+        }
+        rows = l ;
+        if( !l.isEmpty() && seen().isEmpty() ) body.add( empty ) ;
+        showChosen() ;
+        body.revalidate() ;
+        body.repaint() ;
+    }
 
-        Stack() {
+    private static String name( Painting p ) {
+        return p.kind() == Kind.ADDED ? "the stage at " + p.title() : "the " + p.title().toLowerCase() ;
+    }
+
+    private JPopupMenu menu( Painting p ) {
+        JPopupMenu m = new JPopupMenu() ;
+        m.add( "Open in a small window" ).addActionListener( e -> model.pin( p.pin() ) ) ;
+        boolean seen = model.isPaintingVisible( p ) ;
+        m.add( seen ? "Hide" : "Show" ).addActionListener( e -> model.setPaintingVisible( p, !seen ) ) ;
+        if( p.kind() == Kind.ADDED )  m.add( "Remove from Paintings" ).addActionListener( e -> model.removePainting( p.stage() ) ) ;
+        if( p.kind() == Kind.SKETCH ) m.add( "This isn't the sketch" ).addActionListener( e -> model.setSketch( -1 ) ) ;
+        return m ;
+    }
+
+    private List<Row> seen() {
+        return rows.stream().filter( r -> model.isPaintingVisible( r.painting() ) ).toList() ;
+    }
+
+    private void showChosen() {
+        for( Row r : rows ) r.view().setChosen( model.isOnDisplay( r.painting() ) ) ;
+    }
+
+    /** Lays the pictures out at one width, centred top to bottom, with the buttons underneath. */
+    private final class Body extends JPanel {
+
+        Body() {
             super( null ) ;
         }
 
@@ -78,30 +126,89 @@ public class PaintingsPanel extends SectionPanel {
         protected void paintComponent( Graphics g ) {
             g.setColor( UiKeys.color( UiKeys.EASEL ) ) ;
             g.fillRect( 0, 0, getWidth(), getHeight() ) ;
-            for( JLabel l : captions.values() ) l.setForeground( UiKeys.color( UiKeys.EASEL_TEXT ) ) ;
+            empty.setForeground( UiKeys.color( UiKeys.EASEL_TEXT ) ) ;
+            for( Row r : rows ) r.caption().setForeground( UiKeys.color( UiKeys.EASEL_TEXT ) ) ;
+        }
+
+        /** Places the buttons in as many rows as they need. @return where they start */
+        private int layChips() {
+            List<List<JToggleButton>> lines = new ArrayList<>() ;
+            int x = getWidth(), high = 0 ;
+            for( Row r : rows ) {
+                Dimension d = r.chip().getPreferredSize() ;
+                high = Math.max( high, d.height ) ;
+                if( x + d.width > getWidth() - PAD ) {
+                    lines.add( new ArrayList<>() ) ;
+                    x = PAD ;
+                }
+                lines.get( lines.size() - 1 ).add( r.chip() ) ;
+                x += d.width + CHIP_GAP ;
+            }
+            int top = getHeight() - PAD - lines.size() * ( high + CHIP_GAP ) + CHIP_GAP, y = top ;
+            for( List<JToggleButton> line : lines ) {
+                int all = line.stream().mapToInt( b -> b.getPreferredSize().width + CHIP_GAP ).sum() - CHIP_GAP ;
+                x = Math.max( PAD, ( getWidth() - all ) / 2 ) ;
+                for( JToggleButton b : line ) {
+                    int w = Math.min( b.getPreferredSize().width, getWidth() - 2 * PAD ) ;
+                    b.setBounds( x, y, w, high ) ;
+                    x += w + CHIP_GAP ;
+                }
+                y += high + CHIP_GAP ;
+            }
+            return top ;
         }
 
         @Override
         public void doLayout() {
-            int frame = 10 ;                                  // the views' own room for their outlines
-            int cap = captions.get( Shown.FINAL ).getPreferredSize().height ;
-            int w = Math.max( 20, getWidth() - 2 * PAD - frame ) ;
-            List<Shown> here = views.keySet().stream().filter( s -> views.get( s ).isVisible() ).toList() ;
+            if( rows.isEmpty() ) return ;
+            int bottom = layChips() - PAD ;
+            List<Row> here = seen() ;
+            empty.setBounds( 0, 0, getWidth(), Math.max( 0, bottom ) ) ;
             if( here.isEmpty() ) return ;
-            double perWidth = 0 ;
-            for( Shown s : here ) perWidth += 1 / views.get( s ).aspect() ;
-            int around = here.size() * ( cap + CAPTION_GAP + frame ) + ( here.size() - 1 ) * GROUP_GAP ;
-            int room = getHeight() - 2 * PAD - around ;
-            w = (int) Math.max( 20, Math.min( w, room / perWidth ) ) ;
-            int total = (int) ( w * perWidth ) + around ;
-            int x = ( getWidth() - w - frame ) / 2, y = Math.max( PAD, ( getHeight() - total ) / 2 ) ;
-            for( Shown s : here ) {
-                PictureView v = views.get( s ) ;
-                int h = (int) Math.round( w / v.aspect() ) + frame ;
-                captions.get( s ).setBounds( x + frame / 2, y, w, cap ) ;
-                v.setBounds( x, y + cap + CAPTION_GAP, w + frame, h ) ;
-                y += cap + CAPTION_GAP + h + GROUP_GAP ;
+            int cap = here.get( 0 ).caption().getPreferredSize().height, columns = 1, w = 0 ;
+            for( int c = 1; c <= ( here.size() < 3 ? 1 : here.size() ); c++ ) {
+                int fits = width( here, c, cap, bottom ) ;
+                if( fits > w ) {
+                    w       = fits ;
+                    columns = c ;
+                }
             }
+            w = Math.max( 20, w ) ;
+            int lines = ( here.size() + columns - 1 ) / columns ;
+            int total = (int) ( w * tall( here, columns ) ) + around( lines, cap ) ;
+            int left = ( getWidth() - columns * ( w + FRAME ) - ( columns - 1 ) * PAD ) / 2, y = Math.max( PAD, ( bottom - total ) / 2 ) ;
+            for( int i = 0; i < here.size(); i += columns ) {
+                int high = 0 ;
+                for( int k = i; k < Math.min( here.size(), i + columns ); k++ ) {
+                    Row r = here.get( k ) ;
+                    int x = left + ( k - i ) * ( w + FRAME + PAD ), h = (int) Math.round( w / r.view().aspect() ) + FRAME ;
+                    r.caption().setBounds( x + FRAME / 2, y, w, cap ) ;
+                    r.view().setBounds( x, y + cap + CAPTION_GAP, w + FRAME, h ) ;
+                    high = Math.max( high, h ) ;
+                }
+                y += cap + CAPTION_GAP + high + GROUP_GAP ;
+            }
+        }
+
+        /** The widest the pictures can be in this many columns. */
+        private int width( List<Row> here, int columns, int cap, int bottom ) {
+            int across = ( getWidth() - 2 * PAD - ( columns - 1 ) * PAD ) / columns - FRAME ;
+            int room = bottom - PAD - around( ( here.size() + columns - 1 ) / columns, cap ) ;
+            return (int) Math.min( across, room / tall( here, columns ) ) ;
+        }
+
+        /** What isn't picture, top to bottom. */
+        private int around( int lines, int cap ) {
+            return lines * ( cap + CAPTION_GAP + FRAME ) + ( lines - 1 ) * GROUP_GAP ;
+        }
+
+        /** The height of all rows of pictures for each pixel of a picture's width. */
+        private double tall( List<Row> here, int columns ) {
+            double t = 0 ;
+            for( int i = 0; i < here.size(); i += columns ) {
+                t += here.subList( i, Math.min( here.size(), i + columns ) ).stream().mapToDouble( r -> 1 / r.view().aspect() ).max().orElse( 0 ) ;
+            }
+            return t ;
         }
     }
 }

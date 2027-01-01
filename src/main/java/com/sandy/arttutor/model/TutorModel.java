@@ -3,6 +3,7 @@ package com.sandy.arttutor.model;
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
 import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.io.Workspace ;
 import com.sandy.arttutor.io.Workspace.Entry ;
 import com.sandy.arttutor.io.Workspace.State ;
@@ -11,6 +12,7 @@ import com.sandy.arttutor.model.event.TutorListener ;
 
 import java.io.File ;
 import java.io.IOException ;
+import java.util.ArrayList ;
 import java.util.Collections ;
 import java.util.LinkedHashMap ;
 import java.util.LinkedHashSet ;
@@ -42,6 +44,9 @@ public final class TutorModel {
     private int         nextPin ;
     private Set<String> bookmarks = new LinkedHashSet<>() ;            // by image
     private Listing     listing = Listing.ALL ;
+    private String      sketch ;                                       // the sketch's image; null for none
+    private final Set<String> added = new LinkedHashSet<>(), hidden = new LinkedHashSet<>() ;    // by image, and by Painting.key()
+    private int         cameFrom = -1 ;                                // the stage to go back to from a painting that is a stage too; -1 for none
     private boolean     pinShowing ;
     private boolean     playing ;
     private int         speed = DEFAULT_SPEED ;
@@ -99,6 +104,8 @@ public final class TutorModel {
         for( Pin p : pinned ) if( has( p ) ) pins.put( nextPin++, p ) ;
         if( pinShowing ) needPin() ;
         readBookmarks() ;
+        readPaintings() ;
+        cameFrom = -1 ;
         setPlaying( false ) ;
         fire( new TutorEvent.TutorialOpened( e ) ) ;
         firePicture() ;
@@ -153,6 +160,7 @@ public final class TutorModel {
     /** Shows a stage (the nearest there is). Playing stops at the last one. */
     public void showStage( int i ) {
         if( open == null ) return ;
+        cameFrom = -1 ;
         stage = Math.max( 0, Math.min( lastStage(), i ) ) ;
         shown = Shown.STAGE ;
         if( step( stage, 1 ) < 0 ) setPlaying( false ) ;
@@ -237,9 +245,12 @@ public final class TutorModel {
         }
         if( pins.isEmpty() ) pinShowing = false ;
         for( Picture p : old ) if( !left.contains( p.image() ) ) bookmarks.remove( p.image() ) ;
+        for( Picture p : old ) if( !left.contains( p.image() ) ) forgetPainting( p.image() ) ;
+        cameFrom = -1 ;
         open = new Entry( open.folder(), open.state(), open.title(), now, null ) ;
         if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
         fire( new TutorEvent.BookmarksChanged( true ) ) ;
+        firePaintings() ;
         firePicture() ;
         firePins() ;
     }
@@ -296,6 +307,119 @@ public final class TutorModel {
             bookmarks = new LinkedHashSet<>() ;        // the file is put aside if new ones are saved
         }
         if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
+    }
+
+    // ---------------- Paintings ----------------
+
+    /** The pictures for the Paintings panel: the original, the sketch, the final painting, then the stages added, in order. */
+    public List<Painting> getPaintings() {
+        if( open == null ) return List.of() ;
+        List<Painting> l = new ArrayList<>() ;
+        picture( Shown.REFERENCE ).ifPresent( p -> l.add( new Painting( Painting.Kind.ORIGINAL, p, -1 ) ) ) ;
+        int s = getSketch() ;
+        if( s >= 0 ) l.add( new Painting( Painting.Kind.SKETCH, getStages().get( s ), s ) ) ;
+        picture( Shown.FINAL ).ifPresent( p -> l.add( new Painting( Painting.Kind.FINAL, p, -1 ) ) ) ;
+        for( int i = 0; i < getStages().size(); i++ ) {
+            Picture p = getStages().get( i ) ;
+            if( i != s && added.contains( p.image() ) ) l.add( new Painting( Painting.Kind.ADDED, p, i ) ) ;
+        }
+        return l ;
+    }
+
+    /** The painting that is this stage; empty if the stage isn't in the panel. */
+    public Optional<Painting> paintingOf( int stage ) {
+        return getPaintings().stream().filter( p -> p.stage() == stage ).findFirst() ;
+    }
+
+    /** As it is saved. */
+    public PaintingsFile.Choice getPaintingsChoice() {
+        return new PaintingsFile.Choice( sketch, added, hidden ) ;
+    }
+
+    public boolean isPaintingVisible( Painting p ) {
+        return !hidden.contains( p.key() ) ;
+    }
+
+    public void setPaintingVisible( Painting p, boolean b ) {
+        if( b ? hidden.remove( p.key() ) : hidden.add( p.key() ) ) firePaintings() ;
+    }
+
+    /** Puts a stage in the Paintings panel. */
+    public void addPainting( int stage ) {
+        if( stage < 0 || stage >= getStages().size() || paintingOf( stage ).isPresent() ) return ;
+        added.add( getStages().get( stage ).image() ) ;
+        firePaintings() ;
+    }
+
+    /** Takes a stage out of the Paintings panel; it stays a stage. */
+    public void removePainting( int stage ) {
+        if( stage < 0 || stage >= getStages().size() || paintingOf( stage ).isEmpty() ) return ;
+        forgetPainting( getStages().get( stage ).image() ) ;
+        firePaintings() ;
+    }
+
+    /** The stage that is the sketch; -1 for none. */
+    public int getSketch() {
+        for( int i = 0; i < getStages().size(); i++ ) if( getStages().get( i ).image().equals( sketch ) ) return i ;
+        return -1 ;
+    }
+
+    /** @param stage the stage that is the sketch; -1 for none */
+    public void setSketch( int stage ) {
+        if( stage == getSketch() || stage >= getStages().size() ) return ;
+        if( sketch != null ) forgetPainting( sketch ) ;
+        if( stage >= 0 ) {
+            String image = getStages().get( stage ).image() ;
+            forgetPainting( image ) ;
+            sketch = image ;
+        }
+        firePaintings() ;
+    }
+
+    /** Shows a painting in the display; asking for the one already showing goes back to the stage before. */
+    public void show( Painting p ) {
+        if( p.stage() < 0 ) {
+            show( p.pin().what() ) ;
+            return ;
+        }
+        int before = stage, back = cameFrom ;
+        boolean again = isOnDisplay( p ) ;
+        setPlaying( false ) ;
+        if( again ) {
+            if( back >= 0 ) showStage( back ) ;
+            return ;
+        }
+        showStage( p.stage() ) ;
+        cameFrom = before == p.stage() ? -1 : before ;
+    }
+
+    public boolean isOnDisplay( Painting p ) {
+        return p.pin().what() == shown && ( shown != Shown.STAGE || p.stage() == stage ) ;
+    }
+
+    private void forgetPainting( String image ) {
+        added.remove( image ) ;
+        hidden.remove( image ) ;
+        if( image.equals( sketch ) ) sketch = null ;
+    }
+
+    private void readPaintings() {
+        PaintingsFile.Choice c = PaintingsFile.Choice.NONE ;
+        try {
+            if( open != null ) c = PaintingsFile.read( open.folder() ) ;
+        }
+        catch( IOException e ) {
+            // the file is put aside if something is changed
+        }
+        sketch = c.sketch() ;
+        added.clear() ;
+        added.addAll( c.added() ) ;
+        hidden.clear() ;
+        hidden.addAll( c.hidden() ) ;
+    }
+
+    private void firePaintings() {
+        fire( new TutorEvent.PaintingsChanged() ) ;
     }
 
     // ---------------- Picture in picture ----------------

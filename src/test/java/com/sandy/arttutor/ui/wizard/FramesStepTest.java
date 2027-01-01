@@ -111,4 +111,14 @@ public class FramesStepTest {
         press( "Unselect all" ) ;
         assertEquals( "", kept() ) ;
     }
+
+    @Test
+    public void theSketchStaysWhenAllAreUnselected() throws Exception {
+        draft.toggleSketch( draft.frame( 2 ) ) ;
+        press( "Select all" ) ;
+        assertEquals( "345", kept() ) ;
+        press( "Unselect all" ) ;
+        assertEquals( 1, draft.stages().size() ) ;
+        assertSame( draft.frame( 2 ), draft.sketch() ) ;
+    }
 }

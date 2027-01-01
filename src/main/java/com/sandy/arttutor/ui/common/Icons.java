@@ -31,7 +31,7 @@ public final class Icons {
     public enum Glyph {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
         CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
-        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, PREVIOUS_UP, NEXT_DOWN, FIRST_UP, LAST_DOWN, MINUS, PLUS, REFERENCE, FINAL, PICTURE_IN_PICTURE, ADD_PICTURE, WINDOWS,
+        PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, PREVIOUS_UP, NEXT_DOWN, FIRST_UP, LAST_DOWN, MINUS, PLUS, REFERENCE, SKETCH, FINAL, PICTURE_IN_PICTURE, ADD_PICTURE, WINDOWS,
         BOOKMARK, BOOKMARKS_ONLY, HIDE, TRASH, TOOLBAR, FRAMES_PLACE, NEXT_FRAME, DUPLICATES,
         ZOOM_IN, ZOOM_OUT, PAN
     }
@@ -350,6 +350,10 @@ public final class Icons {
                 g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;
                 polyline( g, 2, 12, 6, 7.5, 9, 10.5, 11, 8.5, 14, 11.5 ) ;
                 g.fill( new Ellipse2D.Double( 9.6, 4.4, 2.4, 2.4 ) ) ;
+                break ;
+            case SKETCH:          // a pencil
+                polyline( g, 2.5, 13.5, 3.3, 10, 11, 2.3, 13.7, 5, 6, 12.7, 2.5, 13.5 ) ;
+                g.draw( new Line2D.Double( 9.2, 4.1, 11.9, 6.8 ) ) ;
                 break ;
             case ZOOM_IN:
                 magnifier( g ) ;

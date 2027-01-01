@@ -3,6 +3,7 @@ package com.sandy.arttutor.model;
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
 import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.io.Stages ;
 import com.sandy.arttutor.io.TutorialFile ;
 import com.sandy.arttutor.io.Workspace.Entry ;
@@ -212,6 +213,70 @@ public class TutorModelTest {
         assertThrows( java.io.IOException.class, () -> Stages.remove( dir.toFile(), Set.of( "3.png" ), f -> gone.add( "all" ) ) ) ;
         assertEquals( r.tutorial(), TutorialFile.read( dir.toFile() ) ) ;
         assertEquals( 1, gone.size() ) ;
+        for( File f : dir.toFile().listFiles() ) assertTrue( f.delete() ) ;
+        assertTrue( dir.toFile().delete() ) ;
+    }
+
+    private List<String> paintings() {
+        return m.getPaintings().stream().map( p -> p.title() + ( m.isPaintingVisible( p ) ? "" : " hidden" ) ).toList() ;
+    }
+
+    @Test
+    public void paintingsAreAddedHiddenAndRemoved() {
+        assertEquals( List.of( "Original", "Final painting" ), paintings() ) ;
+        m.addPainting( 2 ) ;
+        m.addPainting( 1 ) ;
+        m.addPainting( 1 ) ;
+        m.setSketch( 0 ) ;
+        assertEquals( List.of( "Original", "Sketch", "Final painting", "0:02", "0:03" ), paintings() ) ;
+        m.setPaintingVisible( m.getPaintings().get( 0 ), false ) ;
+        m.setPaintingVisible( m.paintingOf( 2 ).get(), false ) ;
+        assertEquals( List.of( "Original hidden", "Sketch", "Final painting", "0:02", "0:03 hidden" ), paintings() ) ;
+        m.setSketch( 1 ) ;
+        assertEquals( "one sketch, listed once", List.of( "Original hidden", "Sketch", "Final painting", "0:03 hidden" ), paintings() ) ;
+        m.removePainting( 2 ) ;
+        m.addPainting( 2 ) ;
+        assertTrue( "added again, it is seen", m.isPaintingVisible( m.paintingOf( 2 ).get() ) ) ;
+        m.setSketch( -1 ) ;
+        assertEquals( List.of( "Original hidden", "Final painting", "0:03" ), paintings() ) ;
+    }
+
+    @Test
+    public void paintingThatIsAStageComesAndGoes() {
+        m.setSketch( 0 ) ;
+        m.showStage( 2 ) ;
+        Painting sketch = m.paintingOf( 0 ).get() ;
+        m.show( sketch ) ;
+        assertEquals( 0, m.getStage() ) ;
+        assertTrue( m.isOnDisplay( sketch ) ) ;
+        m.show( sketch ) ;
+        assertEquals( "back to where it was", 2, m.getStage() ) ;
+        m.show( sketch ) ;
+        m.next() ;
+        m.previous() ;
+        m.show( sketch ) ;
+        assertEquals( "moved on since: nowhere to go back to", 0, m.getStage() ) ;
+    }
+
+    @Test
+    public void paintingsAreKeptAndFollowRemovedStages() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory( "paintings" ) ;
+        Tutorial t = entry( null ).tutorial() ;
+        TutorialFile.write( dir.toFile(), t ) ;
+        m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
+        PaintingsFile.write( dir.toFile(), m.getPaintingsChoice() ) ;
+        assertFalse( "nothing to say", new File( dir.toFile(), PaintingsFile.NAME ).exists() ) ;
+        m.setSketch( 0 ) ;
+        m.addPainting( 2 ) ;
+        m.setPaintingVisible( m.paintingOf( 2 ).get(), false ) ;
+        PaintingsFile.write( dir.toFile(), m.getPaintingsChoice() ) ;
+        m.open( null ) ;
+        assertEquals( List.of(), m.getPaintings() ) ;
+        m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
+        assertEquals( List.of( "Original", "Sketch", "0:03 hidden" ), paintings() ) ;
+        m.stagesRemoved( Stages.remove( dir.toFile(), Set.of( "1.png" ), f -> true ).tutorial() ) ;
+        assertEquals( List.of( "Original", "0:03 hidden" ), paintings() ) ;
+        assertEquals( 1, m.getPaintings().get( 1 ).stage() ) ;
         for( File f : dir.toFile().listFiles() ) assertTrue( f.delete() ) ;
         assertTrue( dir.toFile().delete() ) ;
     }

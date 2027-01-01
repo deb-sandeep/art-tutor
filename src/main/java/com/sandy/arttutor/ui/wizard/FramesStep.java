@@ -86,6 +86,7 @@ class FramesStep implements WizardStep {
     private List<Frame>        before ;                            // what was kept before all or none were; null if there is nothing to undo
     private final JToggleButton keep     = new JToggleButton( "Keep as a stage" ) ;
     private final JToggleButton original = new JToggleButton( "Original" ) ;
+    private final JToggleButton sketch   = new JToggleButton( "Sketch" ) ;
     private final JToggleButton finished = new JToggleButton( "Final painting" ) ;
     private final JButton[]    nudges ;
     private final JToggleButton corners   = new JToggleButton( "Mark the painting…" ) ;
@@ -154,7 +155,7 @@ class FramesStep implements WizardStep {
         bars.add( choosing ) ;
         for( JComponent c : new JComponent[]{ all, none, undo, onlyKept, onlyClear } ) choosing.add( c ) ;
         all.setToolTipText( "Keeps every frame shown here as a stage, except the original and the final painting" ) ;
-        none.setToolTipText( "Keeps no frames as stages. The original and the final painting stay marked." ) ;
+        none.setToolTipText( "Keeps no frames as stages. The original, the sketch and the final painting stay marked." ) ;
         undo.setToolTipText( "Brings back the frames that were kept before" ) ;
         for( JButton b : new JButton[]{ all, none, undo } ) b.setFocusable( false ) ;
         all.addActionListener( e -> keepAll( true ) ) ;
@@ -175,10 +176,14 @@ class FramesStep implements WizardStep {
 
         button( keep,     Glyph.CHECK,     Mark.KEEP,     'K', "Use this frame as one of the stages" ) ;
         button( original, Glyph.REFERENCE, Mark.ORIGINAL, 'O', "The picture the artist worked from" ) ;
+        button( sketch,   Glyph.SKETCH,    Mark.SKETCH,   'S', "The drawing before any paint, if the video shows it; it is one of the stages too" ) ;
         button( finished, Glyph.FINAL,     Mark.FINAL,    'F', "The finished painting" ) ;
         JPanel marks = new JPanel( new FlowLayout( FlowLayout.LEFT, 8, 4 ) ) ;
-        marks.add( keep ) ;
+        JPanel keeping = new JPanel( new FlowLayout( FlowLayout.LEFT, 8, 4 ) ) ;
+        keeping.setAlignmentX( 0 ) ;
+        keeping.add( keep ) ;
         marks.add( original ) ;
+        marks.add( sketch ) ;
         marks.add( finished ) ;
         JPanel nudge = new JPanel( new FlowLayout( FlowLayout.LEFT, 6, 4 ) ) ;
         JPanel nudgeText = new JPanel( new FlowLayout( FlowLayout.LEFT, 8, 4 ) ) ;
@@ -193,6 +198,7 @@ class FramesStep implements WizardStep {
         marks.setAlignmentX( 0 ) ;
         nudge.setAlignmentX( 0 ) ;
         south.add( Box.createVerticalStrut( 4 ) ) ;
+        south.add( keeping ) ;
         south.add( marks ) ;
         south.add( nudgeText ) ;
         south.add( nudge ) ;
@@ -224,7 +230,7 @@ class FramesStep implements WizardStep {
         page.setBorder( BorderFactory.createEmptyBorder( 0, 12, 0, 12 ) ) ;
     }
 
-    private enum Mark { KEEP, ORIGINAL, FINAL }
+    private enum Mark { KEEP, ORIGINAL, SKETCH, FINAL }
 
     private void button( JToggleButton b, Glyph g, Mark m, char key, String tip ) {
         b.setIcon( Icons.of( g ) ) ;
@@ -253,7 +259,7 @@ class FramesStep implements WizardStep {
 
     @Override
     public String help() {
-        return "Click the frames to keep as stages, or mark the painting and let the app suggest them. Then select the Original (O) and the Final painting (F)." ;
+        return "Click the frames to keep as stages, or mark the painting and let the app suggest them. Then mark the Original (O), the Sketch (S) if there is one, and the Final painting (F)." ;
     }
 
     @Override
@@ -366,7 +372,7 @@ class FramesStep implements WizardStep {
         Draft d = wizard.draft() ;
         if( suggested.isEmpty() ) {
             List<Integer> kept = new ArrayList<>() ;
-            for( int i = 0; i < hands.size(); i++ ) if( d.frame( i ).keep ) kept.add( i ) ;
+            for( int i = 0; i < hands.size(); i++ ) if( d.frame( i ).isStage() ) kept.add( i ) ;
             List<Frame> l = new ArrayList<>() ;
             for( int i : hands.suggest( kept, MOST_SUGGESTED ) ) {
                 Frame f = d.frame( i ) ;
@@ -478,7 +484,7 @@ class FramesStep implements WizardStep {
     /** Keeps every frame shown, or none at all. */
     private void keepAll( boolean b ) {
         before = wizard.draft().kept() ;
-        for( Frame f : b ? Collections.list( frames.elements() ) : before ) f.keep = b && ( f.keep || !f.reference && !f.finished ) ;
+        for( Frame f : b ? Collections.list( frames.elements() ) : before ) f.keep = b && ( f.keep || !f.isUsed() ) ;
         keptChanged() ;
     }
 
@@ -503,7 +509,8 @@ class FramesStep implements WizardStep {
         if( f == null || corners.isSelected() ) return ;
         before = null ;                            // undoing would lose this
         switch( m ) {
-            case KEEP     -> f.keep = !f.keep ;
+            case KEEP     -> { if( !f.sketch ) f.keep = !f.keep ; }        // the sketch always is one
+            case SKETCH   -> wizard.draft().toggleSketch( f ) ;
             // The click that selected it also kept it; usually it isn't a stage too. K keeps it as well.
             case ORIGINAL -> { wizard.draft().toggleReference( f ) ; f.keep = false ; }
             case FINAL    -> { wizard.draft().toggleFinished( f ) ;  f.keep = false ; }
@@ -555,19 +562,22 @@ class FramesStep implements WizardStep {
 
     private void showMarks( Frame f ) {
         Draft d = wizard.draft() ;
-        for( JToggleButton b : new JToggleButton[]{ keep, original, finished } ) b.setEnabled( f != null ) ;
+        for( JToggleButton b : new JToggleButton[]{ keep, original, sketch, finished } ) b.setEnabled( f != null ) ;
         for( JButton b : nudges ) b.setEnabled( f != null ) ;
         nearest.setEnabled( f != null && hands != null && !seek.isRunning() && !Boolean.TRUE.equals( clear.get( f.time ) ) ) ;
-        keep.setSelected( f != null && f.keep ) ;
+        keep.setSelected( f != null && f.isStage() ) ;
+        if( f != null && f.sketch ) keep.setEnabled( false ) ;
+        sketch.setSelected( f != null && f.sketch ) ;
         original.setSelected( f != null && f.reference ) ;
         finished.setSelected( f != null && f.finished ) ;
         noOriginal.setSelected( d.isNoReference() ) ;
         int n = d.stages().size() ;
         boolean setting = corners.isSelected() ;
         all.setEnabled( !setting && Collections.list( frames.elements() ).stream().anyMatch( x -> !x.isUsed() ) ) ;
-        none.setEnabled( !setting && n > 0 ) ;
+        none.setEnabled( !setting && !d.kept().isEmpty() ) ;
         undo.setEnabled( !setting && before != null ) ;
         count.setText( n + ( n == 1 ? " stage kept" : " stages kept" ) + "  ·  original " + ( d.isNoReference() ? "none" : d.reference() == null ? "not marked" : "at " + TimeCode.label( d.reference().time ) )
+                       + "  ·  sketch " + ( d.sketch() == null ? "not marked" : "at " + TimeCode.label( d.sketch().time ) )
                        + "  ·  final " + ( d.finished() == null ? "not marked" : "at " + TimeCode.label( d.finished().time ) ) ) ;
     }
 
@@ -654,7 +664,7 @@ class FramesStep implements WizardStep {
             Boolean c = clear.get( frame.time ) ;
             if( c != null && !frame.reference && !frame.finished ) badge( g, c ? "clear" : "not clear", c ) ;
             String s = TimeCode.label( frame.time )
-                       + ( frame.keep ? "  ✓ keep" : "" ) + ( frame.reference ? "  ORIGINAL" : "" ) + ( frame.finished ? "  FINAL" : "" ) ;
+                       + ( frame.keep ? "  ✓ keep" : "" ) + ( frame.reference ? "  ORIGINAL" : "" ) + ( frame.sketch ? "  SKETCH" : "" ) + ( frame.finished ? "  FINAL" : "" ) ;
             FontMetrics f = g.getFontMetrics() ;
             g.setColor( text ) ;
             g.drawString( s, Math.max( 6, ( CELL_W - f.stringWidth( s ) ) / 2 ), H + 9 + f.getAscent() ) ;

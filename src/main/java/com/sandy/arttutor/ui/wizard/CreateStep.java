@@ -49,7 +49,7 @@ class CreateStep implements WizardStep {
         Draft d = wizard.draft() ;
         keep.setSelected( d.keepFullFrames() ) ;
         int n = d.stages().size() ;
-        summary.setText( "<html><b>" + d.title().replace( "&", "&amp;" ).replace( "<", "&lt;" ) + "</b><br><br>" + n + ( n == 1 ? " stage" : " stages" )
+        summary.setText( "<html><b>" + d.title().replace( "&", "&amp;" ).replace( "<", "&lt;" ) + "</b><br><br>" + n + ( n == 1 ? " stage" : " stages" ) + ( d.sketch() == null ? "" : " with the sketch" )
                          + ( d.reference() == null ? " and the final painting (no original)<br>" : ", the original and the final painting<br>" ) + d.folder() + "</html>" ) ;
     }
 

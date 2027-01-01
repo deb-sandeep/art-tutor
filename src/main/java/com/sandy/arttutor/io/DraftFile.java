@@ -22,12 +22,12 @@ public final class DraftFile {
                 List<FrameDto> frames ) {}
 
     @JsonInclude( JsonInclude.Include.NON_NULL )
-    record FrameDto( int index, double time, boolean keep, boolean reference, boolean finished,
+    record FrameDto( int index, double time, boolean keep, boolean reference, boolean sketch, boolean finished,
                      double[][] crop, boolean anchor, boolean unsure, double[][] referenceCrop, double[][] finalCrop,
                      boolean referenceChecked, boolean finalChecked ) {
 
         static FrameDto of( Frame f ) {
-            return new FrameDto( f.index, f.time, f.keep, f.reference, f.finished, JsonStore.toJson( f.quad ), f.anchor, f.unsure,
+            return new FrameDto( f.index, f.time, f.keep, f.reference, f.sketch, f.finished, JsonStore.toJson( f.quad ), f.anchor, f.unsure,
                                  JsonStore.toJson( f.referenceQuad ), JsonStore.toJson( f.finalQuad ),
                                  f.referenceChecked, f.finalChecked ) ;
         }
@@ -36,6 +36,7 @@ public final class DraftFile {
             Frame f = new Frame( index, time ) ;
             f.keep = keep ;
             f.reference = reference ;
+            f.sketch = sketch ;
             f.finished = finished ;
             f.quad = JsonStore.toQuad( crop ) ;
             f.anchor = anchor ;

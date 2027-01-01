@@ -47,6 +47,10 @@ and run its `arttutor` script. `mvn test` runs the tests.
   a bookmark, and to zoom, reset and close; once zoomed in, drag the picture to
   move about in it, and the bar at the top to move the window. The grid is the
   same as the display's.
+- **Paintings**: the original, the sketch, the final painting and any stage you add. The buttons
+  underneath show and hide each one. Right-click a thumbnail to add its stage, or to say that it is the sketch.
+  Stages in the panel have a tag on their thumbnail: filled if shown there, empty if hidden. The choice is kept in
+  `paintings.json` in the tutorial's folder.
 - **Duplicates**: "Bookmark duplicates…" (Play menu, or the button under the frames) groups neighbouring
   stages that look the same and bookmarks all but one of each, to hide or delete. A slider sets how alike they must be.
 - **Bookmarks**: B marks the picture on display, or unmarks it; so does a
@@ -85,8 +89,8 @@ the small windows, and the stage each tutorial was left at.
    have, to copy or move into the tutorial. Check the title and folder name.
 2. **Download**: best quality, then a scan with one small frame every 5 seconds.
    Frames of the video are shown while you wait.
-3. **Frames**: click the ones to keep; mark the original (O) and the final
-   painting (F). If the video shows no original, tick "There is no original". A frame with a hand in it can be moved by 0.2 s or 1 s.
+3. **Frames**: click the ones to keep; mark the original (O), the sketch (S)
+   if there is one, and the final painting (F). If the video shows no original, tick "There is no original". A frame with a hand in it can be moved by 0.2 s or 1 s.
    "Select all" keeps every frame shown, "Unselect all" keeps none, and "Undo" brings back what was kept before.
    "Mark the painting…" and drag the corners once: frames are then labelled clear or not clear,
    "Suggest frames" keeps clear ones where the painting has changed, and

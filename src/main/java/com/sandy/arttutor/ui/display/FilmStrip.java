@@ -2,12 +2,14 @@ package com.sandy.arttutor.ui.display;
 
 import com.sandy.arttutor.core.TimeCode ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
+import com.sandy.arttutor.model.Painting ;
 import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.Ribbon ;
+import com.sandy.arttutor.ui.common.Tag ;
 import com.sandy.arttutor.ui.theme.UiKeys ;
 
 import javax.swing.DefaultListModel ;
@@ -100,6 +102,9 @@ public class FilmStrip extends JScrollPane {
                 fill() ;
                 select() ;
             }
+            else if( e instanceof TutorEvent.PaintingsChanged ) {
+                list.repaint() ;
+            }
             else if( e instanceof TutorEvent.PictureChanged ) {
                 select() ;
             }
@@ -172,6 +177,7 @@ public class FilmStrip extends JScrollPane {
     private JPopupMenu menu( Runnable onPlayVideo, Runnable onDelete ) {
         int[] at = { -1 } ;
         JMenuItem video = new JMenuItem( "Play video from here" ), mark = new JMenuItem() ;
+        JMenuItem painting = new JMenuItem(), seen = new JMenuItem(), sketch = new JMenuItem() ;
         JPopupMenu m = new JPopupMenu() {
             @Override
             public void show( Component c, int x, int y ) {
@@ -180,11 +186,28 @@ public class FilmStrip extends JScrollPane {
                 if( i < 0 || !list.getCellBounds( i, i ).contains( x, y ) ) return ;
                 at[0] = stages.get( i ) ;
                 mark.setText( model.isBookmarked( at[0] ) ? "Remove bookmark" : "Bookmark" ) ;
+                Painting p = model.paintingOf( at[0] ).orElse( null ) ;
+                boolean isSketch = p != null && p.kind() == Painting.Kind.SKETCH ;
+                painting.setText( p == null ? "Add to Paintings" : "Remove from Paintings" ) ;
+                painting.setVisible( !isSketch ) ;
+                seen.setVisible( p != null ) ;
+                seen.setText( p != null && model.isPaintingVisible( p ) ? "Hide in Paintings" : "Show in Paintings" ) ;
+                sketch.setText( isSketch ? "This isn't the sketch" : "This is the sketch" ) ;
                 super.show( c, x, y ) ;
             }
         } ;
         mark.addActionListener( e -> model.toggleBookmark( at[0] ) ) ;
+        painting.addActionListener( e -> {
+            if( model.paintingOf( at[0] ).isPresent() ) model.removePainting( at[0] ) ;
+            else                                        model.addPainting( at[0] ) ;
+        } ) ;
+        seen.addActionListener( e -> model.paintingOf( at[0] ).ifPresent( p -> model.setPaintingVisible( p, !model.isPaintingVisible( p ) ) ) ) ;
+        sketch.addActionListener( e -> model.setSketch( model.getSketch() == at[0] ? -1 : at[0] ) ) ;
         m.add( mark ) ;
+        m.add( painting ) ;
+        m.add( seen ) ;
+        m.add( sketch ) ;
+        m.addSeparator() ;
         m.add( "Open in a small window" ).addActionListener( e -> model.pin( new Pin( Shown.STAGE, at[0] ) ) ) ;
         video.addActionListener( e -> {
             model.showStage( at[0] ) ;
@@ -250,6 +273,7 @@ public class FilmStrip extends JScrollPane {
                 g.setStroke( new BasicStroke( 1 ) ) ;
             }
             if( model.isBookmarked( stage ) ) Ribbon.paint( g, w + PAD_X / 2, 6, 11 ) ;
+            model.paintingOf( stage ).ifPresent( p -> Tag.paint( g, PAD_X / 2 + 5, 11, 18, model.isPaintingVisible( p ) ) ) ;
             g.setColor( selected ? UiKeys.color( UiKeys.CHOSEN_TEXT ) : list.getForeground() ) ;
             String s = t != null && t.problem() != null ? "missing" : TimeCode.label( picture.time() ) ;
             FontMetrics f = g.getFontMetrics() ;
