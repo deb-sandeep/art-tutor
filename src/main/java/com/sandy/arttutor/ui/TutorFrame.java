@@ -313,7 +313,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
             return ;
         }
         String what = stages.size() == 1 ? "the stage at " + TimeCode.label( model.getStages().get( stages.get( 0 ) ).time() ) : "the " + stages.size() + " bookmarked stages"
-                      + ( model.getShownGroup() == null ? "" : model.getShownGroup().isEmpty() ? " that are in no group" : " in the group “" + model.getShownGroup() + "”" ) ;
+                      + ( model.getShownGroups().isEmpty() ? "" : " in " + model.getShownGroups().stream().map( g -> g.isEmpty() ? "no group" : "“" + g + "”" ).collect( java.util.stream.Collectors.joining( ", " ) ) ) ;
         String then = stages.size() == 1 ? "Its picture goes to the Trash." : "Their pictures go to the Trash." ;
         Object[] options = { "Delete", "Cancel" } ;
         int a = JOptionPane.showOptionDialog( this, "Delete " + what + " from this tutorial?\n" + then, "Delete", JOptionPane.OK_CANCEL_OPTION,

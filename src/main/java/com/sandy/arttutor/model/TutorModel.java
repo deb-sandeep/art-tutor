@@ -15,6 +15,8 @@ import java.io.File ;
 import java.io.IOException ;
 import java.util.ArrayList ;
 import java.util.Collections ;
+import java.util.Collection ;
+import java.util.HashSet ;
 import java.util.Comparator ;
 import java.util.HashMap ;
 import java.util.LinkedHashMap ;
@@ -53,8 +55,8 @@ public final class TutorModel {
     private int         cameFrom = -1 ;                                // the stage to go back to from a painting that is a stage too; -1 for none
     private final Set<String> groups = new LinkedHashSet<>() ;         // their names
     private final Map<String, String> groupOf = new HashMap<>() ;      // by image
-    private final Set<String> collapsed = new LinkedHashSet<>() ;      // groups, and empty for the stages in none
-    private String      shownGroup ;                                   // empty for the stages in no group, null for all
+    private final Set<String> collapsed = new LinkedHashSet<>() ;      // images
+    private final Set<String> shownGroups = new LinkedHashSet<>() ;    // empty name for the stages in no group; no names for all
     private boolean     pinShowing ;
     private boolean     playing ;
     private int         speed = DEFAULT_SPEED ;
@@ -201,25 +203,16 @@ public final class TutorModel {
     public boolean canGoBack()    { return open != null && ( shown != Shown.STAGE || step( stage, -1 ) >= 0 ) ; }
     public boolean canGoForward() { return open != null && ( shown != Shown.STAGE || step( stage, 1 ) >= 0 ) ; }
 
-    /** The stages listed, by their time in the video. */
+    /** The stages to go through. Always by their time in the video, whatever groups they are in. */
     public List<Integer> getListed() {
         Listing l = getListing() ;
-        String g = getShownGroup() ;
-        return IntStream.range( 0, getStages().size() ).filter( i -> isIn( i, g ) )
+        return IntStream.range( 0, getStages().size() ).filter( this::isInShownGroups )
                 .filter( i -> l == Listing.ALL || isBookmarked( i ) == ( l == Listing.ONLY_BOOKMARKS ) ).boxed().toList() ;
     }
 
     /** The listed stages' times in the video. */
     public List<Double> getListedTimes() {
         return getListed().stream().map( i -> getStages().get( i ).time() ).toList() ;
-    }
-
-    /** The stages to go through, as they are seen: group by group when all groups are listed. */
-    public List<Integer> getOrder() {
-        if( !isInSections() ) return getListed() ;
-        List<Integer> l = new ArrayList<>() ;
-        getSections().forEach( g -> l.addAll( stagesIn( g ) ) ) ;
-        return l ;
     }
 
     private void move( int by ) {
@@ -229,15 +222,12 @@ public final class TutorModel {
     }
 
     private void toEnd( int way ) {
-        List<Integer> l = getOrder() ;
+        List<Integer> l = getListed() ;
         if( !l.isEmpty() ) showStage( l.get( way < 0 ? 0 : l.size() - 1 ) ) ;
     }
 
-    /** The listed stage before or after this one, or the nearest in time if this isn't listed itself; -1 for none. */
+    /** The nearest listed stage before or after this one; -1 for none. */
     private int step( int from, int by ) {
-        List<Integer> order = getOrder() ;
-        int at = order.indexOf( from ) ;
-        if( at >= 0 ) return at + by >= 0 && at + by < order.size() ? order.get( at + by ) : -1 ;
         int best = -1 ;
         for( int i : getListed() ) {
             if( by > 0 && i > from )  return i ;
@@ -268,6 +258,7 @@ public final class TutorModel {
         for( Picture p : old ) if( !left.contains( p.image() ) ) {
             bookmarks.remove( p.image() ) ;
             groupOf.remove( p.image() ) ;
+            collapsed.remove( p.image() ) ;
         }
         for( Picture p : old ) if( !left.contains( p.image() ) ) {
             forgetPainting( p.image() ) ;
@@ -315,17 +306,16 @@ public final class TutorModel {
         fire( new TutorEvent.BookmarksChanged( true ) ) ;
     }
 
-    /** The bookmarked stages in the group that is listed, or all if every stage is. */
+    /** The bookmarked stages in the groups that are listed. */
     public List<Integer> getBookmarksInGroup() {
-        String g = getShownGroup() ;
-        return getBookmarks().stream().filter( i -> isIn( i, g ) ).toList() ;
+        return IntStream.range( 0, getStages().size() ).filter( k -> isBookmarked( k ) && isInShownGroups( k ) ).boxed().toList() ;
     }
 
     /** Which stages of the group are listed now: all of them if there would be none otherwise. */
     public Listing getListing() {
         int marked = getBookmarksInGroup().size() ;
-        String g = getShownGroup() ;
-        return marked == 0 || listing == Listing.WITHOUT_BOOKMARKS && marked == ( g == null ? getStages().size() : groupSize( g ) ) ? Listing.ALL : listing ;
+        long all = IntStream.range( 0, getStages().size() ).filter( this::isInShownGroups ).count() ;
+        return marked == 0 || listing == Listing.WITHOUT_BOOKMARKS && marked == all ? Listing.ALL : listing ;
     }
 
     public void setListing( Listing l ) {
@@ -363,67 +353,89 @@ public final class TutorModel {
         return (int) IntStream.range( 0, getStages().size() ).filter( i -> isIn( i, group ) ).count() ;
     }
 
-    /** @param group empty for no group, null for any */
+    /** @param group empty for no group */
     private boolean isIn( int stage, String group ) {
-        if( group == null ) return true ;
         String g = groupOf( stage ) ;
         return group.isEmpty() ? g == null : group.equals( g ) ;
     }
 
-    /** Whether all stages are listed under their groups' names. */
-    public boolean isInSections() {
-        return shownGroup == null && !groups.isEmpty() ;
+    private String image( int stage ) {
+        return getStages().get( stage ).image() ;
     }
 
-    /** The groups in order, with an empty name among them for the stages in none, if there are any listed. */
-    public List<String> getSections() {
-        List<String> l = new ArrayList<>( getGroups() ) ;
-        List<Integer> loose = stagesIn( "" ) ;
-        if( loose.isEmpty() ) return l ;
-        int at = 0 ;
-        while( at < l.size() && firstOf( l.get( at ) ) < firstOf( "" ) ) at++ ;
-        l.add( at, "" ) ;
+    /**
+     * Stages of one group that follow each other in the video. A group that is
+     * left and come back to has several.
+     *
+     * @param group  empty for stages in no group
+     * @param stages those listed
+     */
+    public record Block( String group, List<Integer> stages ) {}
+
+    /** The listed stages in blocks, in order; no blocks if no stage is in a group. */
+    public List<Block> getBlocks() {
+        List<Block> l = new ArrayList<>() ;
+        if( groupSize( "" ) == getStages().size() ) return l ;
+        Set<Integer> listed = new HashSet<>( getListed() ) ;
+        List<Integer> block = new ArrayList<>() ;
+        for( int i = 0; i < getStages().size(); i++ ) {
+            if( listed.contains( i ) ) block.add( i ) ;
+            if( i + 1 < getStages().size() && java.util.Objects.equals( groupOf( i ), groupOf( i + 1 ) ) ) continue ;
+            if( !block.isEmpty() ) l.add( new Block( groupOf( i ) == null ? "" : groupOf( i ), List.copyOf( block ) ) ) ;
+            block.clear() ;
+        }
         return l ;
     }
 
-    private int firstOf( String group ) {
-        return IntStream.range( 0, getStages().size() ).filter( i -> isIn( i, group ) ).findFirst().orElse( Integer.MAX_VALUE ) ;
+    public boolean isCollapsed( Block b ) {
+        return b.stages().stream().allMatch( i -> collapsed.contains( image( i ) ) ) ;
     }
 
-    /** The listed stages in a group. @param group empty for no group */
-    public List<Integer> stagesIn( String group ) {
-        return getListed().stream().filter( i -> isIn( i, group ) ).toList() ;
+    /** Hides a block's stages under its group's name, or shows them. They are still gone through. */
+    public void setCollapsed( Block b, boolean closed ) {
+        setCollapsed( List.of( b ), closed ) ;
     }
 
-    public boolean isCollapsed( String group ) {
-        return collapsed.contains( group ) ;
+    /** All that are listed. */
+    public void setAllCollapsed( boolean closed ) {
+        setCollapsed( getBlocks(), closed ) ;
     }
 
-    /** Hides a group's stages under its name, or shows them. They are still gone through. */
-    public void setCollapsed( String group, boolean b ) {
-        if( b ? collapsed.add( group ) : collapsed.remove( group ) ) fireGroups() ;
-    }
-
-    public void setAllCollapsed( boolean b ) {
-        collapsed.clear() ;
-        if( b ) collapsed.addAll( getSections() ) ;
+    private void setCollapsed( List<Block> l, boolean closed ) {
+        for( Block b : l ) for( int i : b.stages() ) {
+            if( closed ) collapsed.add( image( i ) ) ;
+            else         collapsed.remove( image( i ) ) ;
+        }
         fireGroups() ;
     }
 
-    /** The only group listed; empty for the stages in no group, null for all stages. */
-    public String getShownGroup() {
-        return shownGroup ;
+    /** The groups listed, an empty name for the stages in none; no names if all stages are listed. */
+    public Set<String> getShownGroups() {
+        return Collections.unmodifiableSet( shownGroups ) ;
     }
 
-    /** Lists one group, and goes to its first stage unless one of it is on display. @param group as for getShownGroup */
-    public void showGroup( String group ) {
-        if( group != null && groupSize( group ) == 0 ) return ;
-        shownGroup = group ;
+    private boolean isInShownGroups( int stage ) {
+        String g = groupOf( stage ) ;
+        return shownGroups.isEmpty() || shownGroups.contains( g == null ? "" : g ) ;
+    }
+
+    /** Lists only these groups, and goes to their first stage unless one of theirs is on display. @param l as for getShownGroups */
+    public void showGroups( Collection<String> l ) {
+        List<String> some = l.stream().filter( g -> groupSize( g ) > 0 ).toList() ;
+        if( some.isEmpty() && !l.isEmpty() ) return ;
+        shownGroups.clear() ;
+        shownGroups.addAll( some ) ;
         fireGroups() ;
-        List<Integer> l = getListed() ;
-        if( shown != Shown.STAGE || l.isEmpty() || l.contains( stage ) ) return ;
+        List<Integer> now = getListed() ;
+        if( shown != Shown.STAGE || now.isEmpty() || now.contains( stage ) ) return ;
         setPlaying( false ) ;
-        showStage( l.get( 0 ) ) ;
+        showStage( now.get( 0 ) ) ;
+    }
+
+    /** Lists a group along with those listed, or no longer. Without the last one, all stages are listed. */
+    public void setGroupShown( String group, boolean b ) {
+        Set<String> l = new LinkedHashSet<>( shownGroups ) ;
+        if( b ? l.add( group ) : l.remove( group ) ) showGroups( l ) ;
     }
 
     /** Puts stages in a group, out of any other. @param group made if there is none of that name; null for no group */
@@ -446,8 +458,7 @@ public final class TutorModel {
         groups.remove( from ) ;
         groups.add( name ) ;
         groupOf.replaceAll( ( image, g ) -> g.equals( from ) ? name : g ) ;
-        if( from.equals( shownGroup ) ) shownGroup = name ;
-        if( collapsed.remove( from ) ) collapsed.add( name ) ;
+        if( shownGroups.remove( from ) ) shownGroups.add( name ) ;
         fireGroups() ;
         return true ;
     }
@@ -456,7 +467,6 @@ public final class TutorModel {
     public void deleteGroup( String group ) {
         if( !groups.remove( group ) ) return ;
         groupOf.values().removeIf( group::equals ) ;
-        collapsed.remove( group ) ;
         fireGroups() ;
     }
 
@@ -466,7 +476,7 @@ public final class TutorModel {
 
     /** As they are saved. */
     public GroupsFile.Groups getGroupsToSave() {
-        return new GroupsFile.Groups( shownGroup, collapsed.stream().sorted().toList(), getGroups().stream().map( g -> new GroupsFile.Group( g,
+        return new GroupsFile.Groups( List.copyOf( shownGroups ), collapsed.stream().sorted().toList(), getGroups().stream().map( g -> new GroupsFile.Group( g,
                 getStages().stream().map( Picture::image ).filter( i -> g.equals( groupOf.get( i ) ) ).toList() ) ).toList() ) ;
     }
 
@@ -474,7 +484,7 @@ public final class TutorModel {
         groups.clear() ;
         groupOf.clear() ;
         collapsed.clear() ;
-        shownGroup = null ;
+        shownGroups.clear() ;
         if( open == null ) return ;
         try {
             GroupsFile.Groups r = GroupsFile.read( open.folder() ) ;
@@ -482,22 +492,25 @@ public final class TutorModel {
                 groups.add( g.name() ) ;
                 for( String i : g.stages() ) groupOf.put( i, g.name() ) ;
             }
-            r.collapsed().stream().filter( g -> g.isEmpty() || groups.contains( g ) ).forEach( collapsed::add ) ;
-            shownGroup = r.shown() ;
-            checkShownGroup() ;
+            for( String c : r.collapsed() ) {
+                if( c.isEmpty() || groups.contains( c ) ) IntStream.range( 0, getStages().size() ).filter( i -> isIn( i, c ) ).forEach( i -> collapsed.add( image( i ) ) ) ;
+                else                                      collapsed.add( c ) ;
+            }
+            shownGroups.addAll( r.shown() ) ;
+            checkShownGroups() ;
         }
         catch( IOException e ) {
             // the file is put aside if something is changed
         }
     }
 
-    /** Lists all stages again if the group has none left. */
-    private void checkShownGroup() {
-        if( shownGroup != null && ( groups.isEmpty() || groupSize( shownGroup ) == 0 ) ) shownGroup = null ;
+    /** Stops listing groups that have no stages left; lists all if none has. */
+    private void checkShownGroups() {
+        shownGroups.removeIf( g -> groups.isEmpty() || groupSize( g ) == 0 ) ;
     }
 
     private void fireGroups() {
-        checkShownGroup() ;
+        checkShownGroups() ;
         fire( new TutorEvent.GroupsChanged() ) ;
     }
 

@@ -1,12 +1,14 @@
 package com.sandy.arttutor.ui.display;
 
 import com.sandy.arttutor.model.TutorModel ;
+import com.sandy.arttutor.model.TutorModel.Block ;
 import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.ui.common.Icons ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
 
 import javax.swing.BorderFactory ;
 import javax.swing.JButton ;
+import javax.swing.JCheckBoxMenuItem ;
 import javax.swing.JComponent ;
 import javax.swing.JMenu ;
 import javax.swing.JMenuItem ;
@@ -31,7 +33,7 @@ final class GroupMenus {
         this.model = model ;
         this.strip = strip ;
         button.setFocusable( false ) ;
-        button.setToolTipText( "<html>Choose which group of stages to list, or rename and delete groups.<br>"
+        button.setToolTipText( "<html>Choose which groups of stages to list, or rename and delete groups.<br>"
                                + "To make one, select stages with ⇧-click or ⌘-click, then right-click them.</html>" ) ;
         button.addActionListener( e -> menu().show( button, 0, button.getHeight() ) ) ;
         collapse.setToolTipText( "Collapse all groups" ) ;
@@ -58,14 +60,16 @@ final class GroupMenus {
 
     private void showText() {
         int n = strip.getSelection().size() ;
-        String g = model.getShownGroup() ;
-        button.setText( ( n > 1 ? n + " selected" : g == null ? "All stages" : title( g ) ) + "  ▾" ) ;
+        List<String> shown = model.getShownGroups().stream().map( GroupMenus::title ).toList() ;
+        String names = String.join( ", ", shown ) ;
+        button.setText( ( n > 1 ? n + " selected" : shown.isEmpty() ? "All stages" : shown.size() == 1 || names.length() <= 20 ? names : shown.size() + " groups" ) + "  ▾" ) ;
         button.setEnabled( model.getOpen() != null ) ;
-        boolean sections = model.isInSections() ;
+        List<Block> blocks = model.getBlocks() ;
+        boolean sections = !blocks.isEmpty() ;
         collapse.setVisible( sections ) ;
         expand.setVisible( sections ) ;
-        collapse.setEnabled( sections && model.getSections().stream().anyMatch( s -> !model.isCollapsed( s ) ) ) ;
-        expand.setEnabled( sections && model.getSections().stream().anyMatch( model::isCollapsed ) ) ;
+        collapse.setEnabled( blocks.stream().anyMatch( b -> !model.isCollapsed( b ) ) ) ;
+        expand.setEnabled( blocks.stream().anyMatch( model::isCollapsed ) ) ;
     }
 
     static String title( String group ) {
@@ -81,9 +85,11 @@ final class GroupMenus {
             m.addSeparator() ;
         }
         List<String> groups = model.getGroups() ;
-        show( m, "All stages", null, model.getStages().size() ) ;
-        for( String g : groups ) show( m, g, g, model.groupSize( g ) ) ;
-        if( !groups.isEmpty() ) show( m, title( "" ), "", model.groupSize( "" ) ) ;
+        JRadioButtonMenuItem every = new JRadioButtonMenuItem( "All stages  (" + model.getStages().size() + ")", model.getShownGroups().isEmpty() ) ;
+        every.addActionListener( e -> model.showGroups( List.of() ) ) ;
+        m.add( every ) ;
+        for( String g : groups ) show( m, g, every ) ;
+        if( !groups.isEmpty() ) show( m, "", every ) ;
         m.addSeparator() ;
         m.add( "Select all shown" ).addActionListener( e -> strip.selectAll() ) ;
         if( groups.isEmpty() ) return m ;
@@ -98,22 +104,19 @@ final class GroupMenus {
     }
 
     /** For a group's divider. */
-    JPopupMenu dividerMenu( String group ) {
+    JPopupMenu dividerMenu( Block block ) {
+        String group = block.group() ;
         JPopupMenu m = new JPopupMenu() ;
-        boolean closed = model.isCollapsed( group ) ;
-        if( !group.isEmpty() ) m.add( "Rename" ).addActionListener( e -> strip.editName( group ) ) ;
-        m.add( closed ? "Expand" : "Collapse" ).addActionListener( e -> model.setCollapsed( group, !closed ) ) ;
+        boolean closed = model.isCollapsed( block ) ;
+        if( !group.isEmpty() ) m.add( "Rename" ).addActionListener( e -> strip.editName( block ) ) ;
+        m.add( closed ? "Expand" : "Collapse" ).addActionListener( e -> model.setCollapsed( block, !closed ) ) ;
         m.add( "Collapse all" ).addActionListener( e -> model.setAllCollapsed( true ) ) ;
         m.add( "Expand all" ).addActionListener( e -> model.setAllCollapsed( false ) ) ;
         m.addSeparator() ;
-        List<Integer> stages = model.stagesIn( group ) ;
-        JMenuItem only = m.add( "List only this group" ), all = m.add( "Select its stages" ) ;
-        only.setEnabled( !stages.isEmpty() ) ;
-        all.setEnabled( !stages.isEmpty() ) ;
-        only.addActionListener( e -> model.showGroup( group ) ) ;
-        all.addActionListener( e -> {
-            model.setCollapsed( group, false ) ;       // to see what is selected
-            strip.select( stages ) ;
+        m.add( "List only this group" ).addActionListener( e -> model.showGroups( List.of( group ) ) ) ;
+        m.add( "Select the stages under it" ).addActionListener( e -> {
+            model.setCollapsed( block, false ) ;       // to see what is selected
+            strip.select( block.stages() ) ;
         } ) ;
         if( group.isEmpty() ) return m ;
         m.addSeparator() ;
@@ -121,10 +124,16 @@ final class GroupMenus {
         return m ;
     }
 
-    private void show( JPopupMenu m, String title, String group, int size ) {
-        JRadioButtonMenuItem i = new JRadioButtonMenuItem( title + "  (" + size + ")", java.util.Objects.equals( group, model.getShownGroup() ) ) ;
+    /** A group to tick. The menu stays open, to tick several. */
+    private void show( JPopupMenu m, String group, JRadioButtonMenuItem every ) {
+        int size = model.groupSize( group ) ;
+        JCheckBoxMenuItem i = new JCheckBoxMenuItem( title( group ) + "  (" + size + ")", model.getShownGroups().contains( group ) ) ;
+        i.putClientProperty( "CheckBoxMenuItem.doNotCloseOnMouseClick", true ) ;
         i.setEnabled( size > 0 ) ;
-        i.addActionListener( e -> model.showGroup( group ) ) ;
+        i.addActionListener( e -> {
+            model.setGroupShown( group, i.isSelected() ) ;
+            every.setSelected( model.getShownGroups().isEmpty() ) ;
+        } ) ;
         m.add( i ) ;
     }
 
@@ -147,7 +156,7 @@ final class GroupMenus {
 
     private void move( List<Integer> stages, String group ) {
         strip.clearSelection() ;
-        model.moveToGroup( stages, group ) ;
+        strip.stay( () -> model.moveToGroup( stages, group ) ) ;
     }
 
     private void rename( String group ) {

@@ -55,11 +55,11 @@ and run its `arttutor` script. `mvn test` runs the tests.
   `paintings.json` in the tutorial's folder.
 - **Groups**: select thumbnails with ⇧-click (up to there) or ⌘-click (one more), right-click one of them and choose
   "Move to group", then a group or "New group…". Each stage is in one group at most. The button above the thumbnails lists
-  one group only, and the arrows, Play and the bookmark buttons then keep to it. Its menu also renames and deletes groups;
-  deleting one leaves its stages in the tutorial.
-  With all stages listed, each group has a divider with its name: click its arrow to collapse or expand it, double-click its
-  name to change it, or right-click it for more. The buttons at the top collapse or expand all. The arrows and Play go group by
-  group, also through collapsed ones. Groups are kept in `groups.json` in the tutorial's folder.
+  only the groups ticked in its menu, and the arrows, Play and the bookmark buttons then keep to them. Its menu also renames and
+  deletes groups; deleting one leaves its stages in the tutorial. Stages always stay in the order of the video: each group has a
+  divider with its name where it begins, and again wherever it is come back to. Click a divider's arrow to collapse or expand
+  what is under it, double-click its name to change it, or right-click it for more. The buttons at the top collapse or expand all.
+  Groups are kept in `groups.json` in the tutorial's folder.
 - **Duplicates**: "Bookmark duplicates…" (Play menu, or the button under the frames) groups neighbouring
   stages that look the same and bookmarks all but one of each, to hide or delete. A slider sets how alike they must be.
 - **Bookmarks**: B marks the picture on display, or unmarks it; so does a

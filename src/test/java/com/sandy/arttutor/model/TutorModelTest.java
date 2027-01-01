@@ -306,7 +306,7 @@ public class TutorModelTest {
         m.moveToGroup( List.of( 0, 1 ), " Sky " ) ;
         assertEquals( "by first stage", List.of( "Sky", "Sea" ), m.getGroups() ) ;
         m.showStage( 2 ) ;
-        m.showGroup( "Sky" ) ;
+        m.showGroups( List.of( "Sky" ) ) ;
         assertEquals( List.of( 0, 1 ), m.getListed() ) ;
         assertEquals( "goes to the group", 0, m.getStage() ) ;
         m.next() ;
@@ -315,11 +315,11 @@ public class TutorModelTest {
         assertEquals( "the same group", "Sea", m.groupOf( 0 ) ) ;
         assertEquals( List.of( 1 ), m.getListed() ) ;
         m.moveToGroup( List.of( 1 ), null ) ;
-        assertNull( "nothing left to list", m.getShownGroup() ) ;
+        assertEquals( "nothing left to list", Set.of(), m.getShownGroups() ) ;
         assertEquals( "an empty group stays", List.of( "Sea", "Sky" ), m.getGroups() ) ;
-        m.showGroup( "Sky" ) ;
-        assertNull( m.getShownGroup() ) ;
-        m.showGroup( "" ) ;
+        m.showGroups( List.of( "Sky" ) ) ;
+        assertEquals( Set.of(), m.getShownGroups() ) ;
+        m.showGroups( List.of( "" ) ) ;
         assertEquals( List.of( 1 ), m.getListed() ) ;
     }
 
@@ -327,12 +327,12 @@ public class TutorModelTest {
     public void groupsAreRenamedAndDeleted() {
         m.moveToGroup( List.of( 0, 1 ), "Sky" ) ;
         m.moveToGroup( List.of( 2 ), "Sea" ) ;
-        m.showGroup( "Sky" ) ;
+        m.showGroups( List.of( "Sky" ) ) ;
         assertFalse( m.renameGroup( "Sky", "sea" ) ) ;
         assertFalse( m.renameGroup( "Sky", " " ) ) ;
         assertTrue( m.renameGroup( "Sky", "sky" ) ) ;
         assertTrue( m.renameGroup( "sky", "Clouds" ) ) ;
-        assertEquals( "Clouds", m.getShownGroup() ) ;
+        assertEquals( Set.of( "Clouds" ), m.getShownGroups() ) ;
         assertEquals( List.of( 0, 1 ), m.getListed() ) ;
         m.deleteGroup( "Clouds" ) ;
         assertEquals( List.of( "Sea" ), m.getGroups() ) ;
@@ -345,12 +345,12 @@ public class TutorModelTest {
         m.moveToGroup( List.of( 0, 1 ), "Sky" ) ;
         m.bookmark( List.of( 1, 2 ), false ) ;
         m.setListing( Listing.ONLY_BOOKMARKS ) ;
-        m.showGroup( "Sky" ) ;
+        m.showGroups( List.of( "Sky" ) ) ;
         assertEquals( List.of( 1 ), m.getListed() ) ;
         assertEquals( "deleting them keeps to the group", List.of( 1 ), m.getBookmarksInGroup() ) ;
         m.toggleBookmark( 1 ) ;
         assertEquals( "never an empty list", List.of( 0, 1 ), m.getListed() ) ;
-        m.showGroup( null ) ;
+        m.showGroups( List.of() ) ;
         assertEquals( List.of( 2 ), m.getListed() ) ;
     }
 
@@ -364,14 +364,14 @@ public class TutorModelTest {
         assertFalse( new File( dir.toFile(), GroupsFile.NAME ).exists() ) ;
         m.moveToGroup( List.of( 0 ), "Sky" ) ;
         m.moveToGroup( List.of( 1, 2 ), "Sea" ) ;
-        m.showGroup( "Sea" ) ;
-        m.setCollapsed( "Sky", true ) ;
+        m.setCollapsed( m.getBlocks().get( 0 ), true ) ;
+        m.showGroups( List.of( "Sea" ) ) ;
         GroupsFile.write( dir.toFile(), m.getGroupsToSave() ) ;
         m.open( null ) ;
         assertEquals( List.of(), m.getGroups() ) ;
         m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
-        assertEquals( "Sea", m.getShownGroup() ) ;
-        assertTrue( m.isCollapsed( "Sky" ) && !m.isCollapsed( "Sea" ) ) ;
+        assertEquals( Set.of( "Sea" ), m.getShownGroups() ) ;
+        assertEquals( List.of( "1.png" ), m.getGroupsToSave().collapsed() ) ;
         assertEquals( List.of( 1, 2 ), m.getListed() ) ;
         m.stagesRemoved( Stages.remove( dir.toFile(), Set.of( "1.png" ), f -> true ).tutorial() ) ;
         assertEquals( List.of( 0, 1 ), m.getListed() ) ;
@@ -380,37 +380,66 @@ public class TutorModelTest {
         assertTrue( dir.toFile().delete() ) ;
     }
 
-    @Test
-    public void stagesAreGoneThroughGroupByGroup() {
-        m.moveToGroup( List.of( 0, 2 ), "Sky" ) ;
-        assertEquals( List.of( "Sky", "" ), m.getSections() ) ;
-        assertEquals( List.of( 0, 2, 1 ), m.getOrder() ) ;
-        assertEquals( "in time, for the video", List.of( 1.0, 2.0, 3.0 ), m.getListedTimes() ) ;
-        m.next() ;
-        assertEquals( 2, m.getStage() ) ;
-        m.next() ;
-        assertEquals( 1, m.getStage() ) ;
-        assertFalse( m.canGoForward() ) ;
-        m.moveToGroup( List.of( 0, 2 ), null ) ;
-        m.moveToGroup( List.of( 2 ), "Sea" ) ;
-        assertEquals( "where they begin", List.of( "", "Sea", "Sky" ), m.getSections() ) ;
-        m.showGroup( "" ) ;
-        assertEquals( List.of( 0, 1 ), m.getOrder() ) ;
+    private List<String> blocks() {
+        return m.getBlocks().stream().map( b -> b.group() + b.stages() + ( m.isCollapsed( b ) ? "+" : "" ) ).toList() ;
     }
 
     @Test
-    public void groupsCollapse() {
+    public void groupsNeverChangeTheOrder() {
+        assertEquals( "no dividers without groups", List.of(), blocks() ) ;
+        m.moveToGroup( List.of( 0, 2 ), "Sky" ) ;
+        assertEquals( "come back to, it is there again", List.of( "Sky[0]", "[1]", "Sky[2]" ), blocks() ) ;
+        m.next() ;
+        assertEquals( 1, m.getStage() ) ;
+        m.next() ;
+        assertEquals( 2, m.getStage() ) ;
+        m.showGroups( List.of( "Sky" ) ) ;
+        assertEquals( "two parts, though what is between isn't listed", List.of( "Sky[0]", "Sky[2]" ), blocks() ) ;
+        m.showGroups( List.of() ) ;
+        m.moveToGroup( List.of( 1 ), "Sky" ) ;
+        assertEquals( List.of( "Sky[0, 1, 2]" ), blocks() ) ;
+    }
+
+    @Test
+    public void severalGroupsAreListed() {
         m.moveToGroup( List.of( 0 ), "Sky" ) ;
-        m.moveToGroup( List.of( 1 ), "Sea" ) ;
-        m.setCollapsed( "Sky", true ) ;
+        m.moveToGroup( List.of( 2 ), "Sea" ) ;
+        m.setGroupShown( "Sea", true ) ;
+        assertEquals( List.of( 2 ), m.getListed() ) ;
+        m.setGroupShown( "Sky", true ) ;
+        assertEquals( "in the video's order, not as ticked", List.of( 0, 2 ), m.getListed() ) ;
+        m.renameGroup( "Sea", "Waves" ) ;
+        assertEquals( Set.of( "Sky", "Waves" ), m.getShownGroups() ) ;
+        m.bookmark( List.of( 0, 1, 2 ), false ) ;
+        assertEquals( List.of( 0, 2 ), m.getBookmarksInGroup() ) ;
+        m.deleteGroup( "Waves" ) ;
+        assertEquals( List.of( 0 ), m.getListed() ) ;
+        m.setGroupShown( "Sky", false ) ;
+        assertEquals( "none ticked is all", List.of( 0, 1, 2 ), m.getListed() ) ;
+    }
+
+    @Test
+    public void blocksCollapseOneByOne() {
+        m.moveToGroup( List.of( 0, 2 ), "Sky" ) ;
+        m.setCollapsed( m.getBlocks().get( 0 ), true ) ;
         m.renameGroup( "Sky", "Clouds" ) ;
-        assertTrue( m.isCollapsed( "Clouds" ) ) ;
-        assertEquals( "still gone through", List.of( 0, 1, 2 ), m.getOrder() ) ;
+        assertEquals( List.of( "Clouds[0]+", "[1]", "Clouds[2]" ), blocks() ) ;
+        assertEquals( "still gone through", List.of( 0, 1, 2 ), m.getListed() ) ;
         m.setAllCollapsed( true ) ;
-        assertEquals( List.of( "", "Clouds", "Sea" ), m.getGroupsToSave().collapsed() ) ;
-        m.deleteGroup( "Clouds" ) ;
-        assertEquals( List.of( "", "Sea" ), m.getGroupsToSave().collapsed() ) ;
+        assertEquals( List.of( "Clouds[0]+", "[1]+", "Clouds[2]+" ), blocks() ) ;
         m.setAllCollapsed( false ) ;
         assertEquals( List.of(), m.getGroupsToSave().collapsed() ) ;
+    }
+
+    @Test
+    public void readsGroupsFromBeforeTheyHadBlocks() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory( "groups" ), f = dir.resolve( GroupsFile.NAME ) ;
+        java.nio.file.Files.writeString( f, "{\"version\":1,\"shown\":\"Sky\",\"collapsed\":[\"Sky\",\"\"],\"groups\":[{\"name\":\"Sky\",\"stages\":[\"1.png\",\"3.png\"]}]}" ) ;
+        m.open( new Entry( dir.toFile(), State.READY, "T", entry( null ).tutorial(), null ) ) ;
+        assertEquals( Set.of( "Sky" ), m.getShownGroups() ) ;
+        m.showGroups( List.of() ) ;
+        assertEquals( List.of( "Sky[0]+", "[1]+", "Sky[2]+" ), blocks() ) ;
+        java.nio.file.Files.delete( f ) ;
+        java.nio.file.Files.delete( dir ) ;
     }
 }
