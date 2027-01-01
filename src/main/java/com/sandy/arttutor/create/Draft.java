@@ -206,6 +206,11 @@ public final class Draft {
                 .filter( f -> f.isUsed() || f.time != TimeCode.round( f.index * interval ) ).toList() ) ;
     }
 
+    /** Every frame marked to keep, also those moved to the same moment as another. */
+    public List<Frame> kept() {
+        return frames.values().stream().filter( f -> f.keep ).toList() ;
+    }
+
     /** The frames kept as stages, by time, one per moment. */
     public List<Frame> stages() {
         List<Frame> l = new ArrayList<>() ;

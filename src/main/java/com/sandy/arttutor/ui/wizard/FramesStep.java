@@ -52,6 +52,7 @@ import java.io.File ;
 import java.nio.file.Files ;
 import java.util.ArrayList ;
 import java.util.Arrays ;
+import java.util.Collections ;
 import java.util.Comparator ;
 import java.util.HashMap ;
 import java.util.List ;
@@ -81,6 +82,8 @@ class FramesStep implements WizardStep {
     private final JLabel       count   = new JLabel(), when = new JLabel( " " ) ;
     private final JCheckBox    onlyKept = new JCheckBox( "Show only chosen frames" ) ;
     private final JCheckBox    noOriginal = new JCheckBox( "There is no original" ) ;
+    private final JButton      all  = new JButton( "Select all" ), none = new JButton( "Unselect all" ), undo = new JButton( "Undo" ) ;
+    private List<Frame>        before ;                            // what was kept before all or none were; null if there is nothing to undo
     private final JToggleButton keep     = new JToggleButton( "Keep as a stage" ) ;
     private final JToggleButton original = new JToggleButton( "Original" ) ;
     private final JToggleButton finished = new JToggleButton( "Final painting" ) ;
@@ -131,7 +134,6 @@ class FramesStep implements WizardStep {
 
         JPanel top = new JPanel( new FlowLayout( FlowLayout.LEFT, 14, 6 ) ) ;
         top.add( count ) ;
-        top.add( onlyKept ) ;
         top.add( noOriginal ) ;
         noOriginal.setToolTipText( "Tick this if the video never shows the picture the artist worked from" ) ;
         noOriginal.addActionListener( e -> {
@@ -143,13 +145,21 @@ class FramesStep implements WizardStep {
         } ) ;
         onlyKept.addActionListener( e -> fill() ) ;
         JPanel left = new JPanel( new BorderLayout() ) ;
-        JPanel bars = new JPanel( new java.awt.GridLayout( 2, 1 ) ), helper = new JPanel( new FlowLayout( FlowLayout.LEFT, 14, 4 ) ) ;
+        JPanel bars = new JPanel( new java.awt.GridLayout( 3, 1 ) ), choosing = new JPanel( new FlowLayout( FlowLayout.LEFT, 14, 4 ) ), helper = new JPanel( new FlowLayout( FlowLayout.LEFT, 14, 4 ) ) ;
         helper.add( corners ) ;
-        helper.add( onlyClear ) ;
         helper.add( suggest ) ;
         helper.add( found ) ;
         bars.add( top ) ;
         bars.add( helper ) ;
+        bars.add( choosing ) ;
+        for( JComponent c : new JComponent[]{ all, none, undo, onlyKept, onlyClear } ) choosing.add( c ) ;
+        all.setToolTipText( "Keeps every frame shown here as a stage, except the original and the final painting" ) ;
+        none.setToolTipText( "Keeps no frames as stages. The original and the final painting stay marked." ) ;
+        undo.setToolTipText( "Brings back the frames that were kept before" ) ;
+        for( JButton b : new JButton[]{ all, none, undo } ) b.setFocusable( false ) ;
+        all.addActionListener( e -> keepAll( true ) ) ;
+        none.addActionListener( e -> keepAll( false ) ) ;
+        undo.addActionListener( e -> undoAll() ) ;
         corners.setFocusable( false ) ;
         corners.setToolTipText( "Show the app where the painting is, so that it can tell which frames have a hand or brush over it" ) ;
         corners.addActionListener( e -> showCorners() ) ;
@@ -254,6 +264,7 @@ class FramesStep implements WizardStep {
         look.cancel() ;
         hands     = null ;               // large, and quickly made again
         suggested = List.of() ;
+        before    = null ;
     }
 
     @Override
@@ -261,6 +272,7 @@ class FramesStep implements WizardStep {
         corners.setSelected( false ) ;
         showCorners() ;
         clear.clear() ;
+        before = null ;
         fill() ;
         lookForHands() ;
         list.requestFocusInWindow() ;
@@ -350,6 +362,7 @@ class FramesStep implements WizardStep {
 
     private void suggest() {
         if( hands == null ) return ;
+        before = null ;
         Draft d = wizard.draft() ;
         if( suggested.isEmpty() ) {
             List<Integer> kept = new ArrayList<>() ;
@@ -462,9 +475,33 @@ class FramesStep implements WizardStep {
         showSelected() ;
     }
 
+    /** Keeps every frame shown, or none at all. */
+    private void keepAll( boolean b ) {
+        before = wizard.draft().kept() ;
+        for( Frame f : b ? Collections.list( frames.elements() ) : before ) f.keep = b && ( f.keep || !f.reference && !f.finished ) ;
+        keptChanged() ;
+    }
+
+    private void undoAll() {
+        for( Frame f : wizard.draft().kept() ) f.keep = false ;
+        for( Frame f : before ) f.keep = true ;
+        before = null ;
+        keptChanged() ;
+    }
+
+    private void keptChanged() {
+        suggested = List.of() ;                    // no longer what undoing them would take away
+        suggest.setText( SUGGEST ) ;
+        if( onlyKept.isSelected() || onlyClear.isSelected() ) fill() ;
+        list.repaint() ;
+        showMarks( list.getSelectedValue() ) ;
+        wizard.changed() ;
+    }
+
     private void mark( Mark m ) {
         Frame f = list.getSelectedValue() ;
         if( f == null || corners.isSelected() ) return ;
+        before = null ;                            // undoing would lose this
         switch( m ) {
             case KEEP     -> f.keep = !f.keep ;
             // The click that selected it also kept it; usually it isn't a stage too. K keeps it as well.
@@ -526,6 +563,10 @@ class FramesStep implements WizardStep {
         finished.setSelected( f != null && f.finished ) ;
         noOriginal.setSelected( d.isNoReference() ) ;
         int n = d.stages().size() ;
+        boolean setting = corners.isSelected() ;
+        all.setEnabled( !setting && Collections.list( frames.elements() ).stream().anyMatch( x -> !x.isUsed() ) ) ;
+        none.setEnabled( !setting && n > 0 ) ;
+        undo.setEnabled( !setting && before != null ) ;
         count.setText( n + ( n == 1 ? " stage kept" : " stages kept" ) + "  ·  original " + ( d.isNoReference() ? "none" : d.reference() == null ? "not marked" : "at " + TimeCode.label( d.reference().time ) )
                        + "  ·  final " + ( d.finished() == null ? "not marked" : "at " + TimeCode.label( d.finished().time ) ) ) ;
     }

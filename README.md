@@ -87,6 +87,7 @@ the small windows, and the stage each tutorial was left at.
    Frames of the video are shown while you wait.
 3. **Frames**: click the ones to keep; mark the original (O) and the final
    painting (F). If the video shows no original, tick "There is no original". A frame with a hand in it can be moved by 0.2 s or 1 s.
+   "Select all" keeps every frame shown, "Unselect all" keeps none, and "Undo" brings back what was kept before.
    "Mark the painting…" and drag the corners once: frames are then labelled clear or not clear,
    "Suggest frames" keeps clear ones where the painting has changed, and
    "Find nearest clear frame" moves a frame to the closest moment without a hand.
