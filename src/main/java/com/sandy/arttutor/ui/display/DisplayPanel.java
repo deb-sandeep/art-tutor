@@ -63,6 +63,7 @@ public class DisplayPanel extends SectionPanel {
     private GridOptions        grid ;
 
     private final VideoDeck    video ;
+    private final JPanel       list ;                // the thumbnails, under the button for their groups
     private final JPanel       easel, toolbar, stageBar, controls, frames, videoRow = new JPanel( new BorderLayout() ) ;
 
     public DisplayPanel( TutorModel model, TutorActions actions, ImageStore store ) {
@@ -72,6 +73,14 @@ public class DisplayPanel extends SectionPanel {
         this.actions = actions ;
         grid  = GridOptions.load( prefs ) ;
         strip = new FilmStrip( model, () -> video().play(), () -> actions.get( Id.DELETE_STAGE ).actionPerformed( null ) ) ;
+        GroupMenus groups = new GroupMenus( model, strip ) ;
+        strip.setGroups( groups ) ;
+        JPanel groupRow = new JPanel( new BorderLayout() ) ;
+        groupRow.setBorder( BorderFactory.createEmptyBorder( 2, 4, 2, 4 ) ) ;
+        groupRow.add( groups.button(), BorderLayout.WEST ) ;
+        list = new JPanel( new BorderLayout() ) ;
+        list.add( groupRow, BorderLayout.NORTH ) ;
+        list.add( strip, BorderLayout.CENTER ) ;
 
         view = new ZoomView( store, this::lookChanged, this::setZone ) ;
         view.setOverlay( ( g, w, h ) -> grid.paint( g, w, h ) ) ;
@@ -366,7 +375,7 @@ public class DisplayPanel extends SectionPanel {
     private void arrangeFrames() {
         boolean upright = framesPlace.isUpright(), first = framesPlace.isFirst() ;
         frames.removeAll() ;
-        frames.add( strip, BorderLayout.CENTER ) ;
+        frames.add( list, BorderLayout.CENTER ) ;
         frames.add( controls, upright ? BorderLayout.SOUTH : BorderLayout.WEST ) ;
         frames.setMinimumSize( upright ? new Dimension( FilmStrip.MIN_WIDTH, 100 ) : new Dimension( 300, FilmStrip.MIN_HEIGHT ) ) ;
         strip.setUpright( upright ) ;

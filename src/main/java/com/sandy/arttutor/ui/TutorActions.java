@@ -122,7 +122,7 @@ public final class TutorActions {
         define( Id.BOOKMARKS_HIDDEN, "Hide bookmarks", null, () -> list( Listing.WITHOUT_BOOKMARKS ),
                 "Leave the bookmarked stages out of the list, and of play" ) ;
         define( Id.FIND_DUPLICATES, "Bookmark duplicates…", null, host::findDuplicates, "Find stages that look the same and bookmark all but one of each" ) ;
-        define( Id.DELETE_BOOKMARKED, "Delete bookmarked stages…", null, () -> host.deleteStages( model.getBookmarks() ), "Asks first" ) ;
+        define( Id.DELETE_BOOKMARKED, "Delete bookmarked stages…", null, () -> host.deleteStages( model.getBookmarksInGroup() ), "Those in the group that is listed, or all. Asks first." ) ;
         define( Id.DELETE_STAGE, "Delete this stage…", null, () -> host.deleteStages( List.of( model.getStage() ) ), "Asks first (Delete)" ) ;
         define( Id.SHOW_ORIGINAL, "Show original",       null, () -> model.show( Shown.REFERENCE ), "O; again to go back to the stage" ) ;
         define( Id.SHOW_FINAL,    "Show final painting", null, () -> model.show( Shown.FINAL ),     "F; again to go back to the stage" ) ;
@@ -172,7 +172,7 @@ public final class TutorActions {
         get( Id.BOOKMARK ).setEnabled( open && model.getShown() == Shown.STAGE ) ;
         get( Id.BOOKMARK ).putValue( Action.SELECTED_KEY, model.isBookmarked( model.getStage() ) ) ;
         get( Id.FIND_DUPLICATES ).setEnabled( model.getStages().size() > 1 ) ;
-        boolean marked = !model.getBookmarks().isEmpty() ;
+        boolean marked = !model.getBookmarksInGroup().isEmpty() ;
         for( Id id : new Id[]{ Id.BOOKMARKS_ONLY, Id.BOOKMARKS_HIDDEN, Id.DELETE_BOOKMARKED } ) get( id ).setEnabled( marked ) ;
         get( Id.BOOKMARKS_ONLY )  .putValue( Action.SELECTED_KEY, model.getListing() == Listing.ONLY_BOOKMARKS ) ;
         get( Id.BOOKMARKS_HIDDEN ).putValue( Action.SELECTED_KEY, model.getListing() == Listing.WITHOUT_BOOKMARKS ) ;

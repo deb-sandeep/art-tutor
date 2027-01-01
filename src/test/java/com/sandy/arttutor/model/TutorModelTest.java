@@ -3,6 +3,7 @@ package com.sandy.arttutor.model;
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
 import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.io.GroupsFile ;
 import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.io.Stages ;
 import com.sandy.arttutor.io.TutorialFile ;
@@ -297,5 +298,83 @@ public class TutorModelTest {
         m.resetPaintingsOrder() ;
         assertEquals( List.of( "Original", "Sketch", "Final painting", "0:01" ), paintings() ) ;
         assertFalse( m.isPaintingsArranged() ) ;
+    }
+
+    @Test
+    public void groupsFilterTheStages() {
+        m.moveToGroup( List.of( 2 ), "Sea" ) ;
+        m.moveToGroup( List.of( 0, 1 ), " Sky " ) ;
+        assertEquals( "by first stage", List.of( "Sky", "Sea" ), m.getGroups() ) ;
+        m.showStage( 2 ) ;
+        m.showGroup( "Sky" ) ;
+        assertEquals( List.of( 0, 1 ), m.getListed() ) ;
+        assertEquals( "goes to the group", 0, m.getStage() ) ;
+        m.next() ;
+        assertFalse( m.canGoForward() ) ;
+        m.moveToGroup( List.of( 0 ), "sea" ) ;
+        assertEquals( "the same group", "Sea", m.groupOf( 0 ) ) ;
+        assertEquals( List.of( 1 ), m.getListed() ) ;
+        m.moveToGroup( List.of( 1 ), null ) ;
+        assertNull( "nothing left to list", m.getShownGroup() ) ;
+        assertEquals( "an empty group stays", List.of( "Sea", "Sky" ), m.getGroups() ) ;
+        m.showGroup( "Sky" ) ;
+        assertNull( m.getShownGroup() ) ;
+        m.showGroup( "" ) ;
+        assertEquals( List.of( 1 ), m.getListed() ) ;
+    }
+
+    @Test
+    public void groupsAreRenamedAndDeleted() {
+        m.moveToGroup( List.of( 0, 1 ), "Sky" ) ;
+        m.moveToGroup( List.of( 2 ), "Sea" ) ;
+        m.showGroup( "Sky" ) ;
+        assertFalse( m.renameGroup( "Sky", "sea" ) ) ;
+        assertFalse( m.renameGroup( "Sky", " " ) ) ;
+        assertTrue( m.renameGroup( "Sky", "sky" ) ) ;
+        assertTrue( m.renameGroup( "sky", "Clouds" ) ) ;
+        assertEquals( "Clouds", m.getShownGroup() ) ;
+        assertEquals( List.of( 0, 1 ), m.getListed() ) ;
+        m.deleteGroup( "Clouds" ) ;
+        assertEquals( List.of( "Sea" ), m.getGroups() ) ;
+        assertEquals( List.of( 0, 1, 2 ), m.getListed() ) ;
+        assertEquals( 2, m.groupSize( "" ) ) ;
+    }
+
+    @Test
+    public void bookmarksWithinAGroup() {
+        m.moveToGroup( List.of( 0, 1 ), "Sky" ) ;
+        m.bookmark( List.of( 1, 2 ), false ) ;
+        m.setListing( Listing.ONLY_BOOKMARKS ) ;
+        m.showGroup( "Sky" ) ;
+        assertEquals( List.of( 1 ), m.getListed() ) ;
+        assertEquals( "deleting them keeps to the group", List.of( 1 ), m.getBookmarksInGroup() ) ;
+        m.toggleBookmark( 1 ) ;
+        assertEquals( "never an empty list", List.of( 0, 1 ), m.getListed() ) ;
+        m.showGroup( null ) ;
+        assertEquals( List.of( 2 ), m.getListed() ) ;
+    }
+
+    @Test
+    public void groupsAreKeptAndFollowRemovedStages() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory( "groups" ) ;
+        Tutorial t = entry( null ).tutorial() ;
+        TutorialFile.write( dir.toFile(), t ) ;
+        m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
+        GroupsFile.write( dir.toFile(), m.getGroupsToSave() ) ;
+        assertFalse( new File( dir.toFile(), GroupsFile.NAME ).exists() ) ;
+        m.moveToGroup( List.of( 0 ), "Sky" ) ;
+        m.moveToGroup( List.of( 1, 2 ), "Sea" ) ;
+        m.showGroup( "Sea" ) ;
+        GroupsFile.write( dir.toFile(), m.getGroupsToSave() ) ;
+        m.open( null ) ;
+        assertEquals( List.of(), m.getGroups() ) ;
+        m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
+        assertEquals( "Sea", m.getShownGroup() ) ;
+        assertEquals( List.of( 1, 2 ), m.getListed() ) ;
+        m.stagesRemoved( Stages.remove( dir.toFile(), Set.of( "1.png" ), f -> true ).tutorial() ) ;
+        assertEquals( List.of( 0, 1 ), m.getListed() ) ;
+        assertEquals( 0, m.groupSize( "Sky" ) ) ;
+        for( File f : dir.toFile().listFiles() ) assertTrue( f.delete() ) ;
+        assertTrue( dir.toFile().delete() ) ;
     }
 }

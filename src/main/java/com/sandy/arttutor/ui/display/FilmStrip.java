@@ -22,6 +22,7 @@ import javax.swing.ListCellRenderer ;
 import javax.swing.ListSelectionModel ;
 import javax.swing.ScrollPaneConstants ;
 import javax.swing.SwingUtilities ;
+import javax.swing.UIManager ;
 import java.awt.BasicStroke ;
 import java.awt.Component ;
 import java.awt.Dimension ;
@@ -37,17 +38,21 @@ import java.awt.event.MouseAdapter ;
 import java.awt.event.MouseEvent ;
 import java.awt.image.BufferedImage ;
 import java.util.Collections ;
+import java.util.LinkedHashSet ;
 import java.util.List ;
+import java.util.Set ;
+import java.util.stream.IntStream ;
 
 /**
  * Every stage as a thumbnail with its time in the video, sliding to keep the
  * current one in the middle, in a column or a row. The thumbnails are as wide
  * as the column, or as high as the row allows. While the video is on, the last
- * stage it has reached is outlined.
+ * stage it has reached is outlined. Several can be selected, with shift or
+ * command held, to put them in a group.
  */
 public class FilmStrip extends JScrollPane {
 
-    static final int MIN_WIDTH = 170, DEFAULT_WIDTH = 200, MIN_HEIGHT = 104, DEFAULT_HEIGHT = 124 ;
+    static final int MIN_WIDTH = 170, DEFAULT_WIDTH = 200, MIN_HEIGHT = 130, DEFAULT_HEIGHT = 154 ;
 
     private static final int    PAD_X = 12, PAD_Y = 28 ;       // round a thumbnail in its cell; its time goes underneath
     private static final double SHAPE = 1.7 ;                  // a thumbnail's width over its height
@@ -57,6 +62,11 @@ public class FilmStrip extends JScrollPane {
     private boolean upright = true ;                           // a column
     private double  videoTime = Double.NaN ;                   // NaN while the video is off
     private int     reached = -1 ;                             // the last stage before it; -1 for none
+
+    private final Set<String> chosen = new LinkedHashSet<>() ; // the images selected with shift or command; not the one on display
+    private int      anchor = -1 ;                             // the stage a range starts from; -1 for the one on display
+    private Runnable onSelection = () -> {} ;
+    private GroupMenus groups ;
 
     private final DefaultListModel<Integer> stages = new DefaultListModel<>() ;       // those listed
     private final JList<Integer>            list     = new JList<>( stages ) ;
@@ -78,7 +88,20 @@ public class FilmStrip extends JScrollPane {
             public void mousePressed( MouseEvent e ) {
                 if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 ) return ;
                 int i = list.locationToIndex( e.getPoint() ) ;
-                if( i >= 0 && list.getCellBounds( i, i ).contains( e.getPoint() ) ) model.showStage( stages.get( i ) ) ;
+                if( i < 0 || !list.getCellBounds( i, i ).contains( e.getPoint() ) ) return ;
+                if( e.isShiftDown() )     chooseTo( i, e.isMetaDown() ) ;
+                else if( e.isMetaDown() ) chooseAlso( stages.get( i ) ) ;
+                else {
+                    clearSelection() ;
+                    anchor = stages.get( i ) ;
+                    model.showStage( stages.get( i ) ) ;
+                }
+                mark() ;
+            }
+
+            @Override
+            public void mouseReleased( MouseEvent e ) {
+                mark() ;                          // dragging over the list has moved its own selection
             }
         } ) ;
         setViewportView( list ) ;
@@ -96,9 +119,11 @@ public class FilmStrip extends JScrollPane {
 
         model.addListener( e -> {
             if( e instanceof TutorEvent.TutorialOpened ) {
+                chosen.clear() ;
+                anchor = -1 ;
                 fill() ;
             }
-            else if( e instanceof TutorEvent.BookmarksChanged ) {
+            else if( e instanceof TutorEvent.BookmarksChanged || e instanceof TutorEvent.GroupsChanged ) {
                 fill() ;
                 select() ;
             }
@@ -144,15 +169,76 @@ public class FilmStrip extends JScrollPane {
             l.forEach( stages::addElement ) ;
         }
         findReached() ;
+        if( chosen.retainAll( l.stream().map( this::image ).toList() ) ) onSelection.run() ;
         list.repaint() ;
+    }
+
+    // ---------------- Selecting several ----------------
+
+    void setGroups( GroupMenus g ) {
+        groups = g ;
+    }
+
+    /** @param r called when other stages are selected */
+    void setOnSelection( Runnable r ) {
+        onSelection = r ;
+    }
+
+    private String image( int stage ) {
+        return model.getStages().get( stage ).image() ;
+    }
+
+    /** The stages selected together, in order; none if only the one on display is. */
+    List<Integer> getSelection() {
+        return IntStream.range( 0, model.getStages().size() ).filter( i -> chosen.contains( image( i ) ) ).boxed().toList() ;
+    }
+
+    void clearSelection() {
+        anchor = -1 ;
+        if( chosen.isEmpty() ) return ;
+        chosen.clear() ;
+        chosenChanged() ;
+    }
+
+    void selectAll() {
+        Collections.list( stages.elements() ).forEach( i -> chosen.add( image( i ) ) ) ;
+        chosenChanged() ;
+    }
+
+    private void chosenChanged() {
+        list.repaint() ;
+        onSelection.run() ;
+    }
+
+    /** Selects all from the anchor to this place in the list. @param also true to keep what is selected */
+    private void chooseTo( int i, boolean also ) {
+        int from = stages.indexOf( anchor ) ;
+        if( from < 0 ) from = stages.indexOf( model.getStage() ) ;
+        if( from < 0 ) from = i ;
+        anchor = stages.get( from ) ;
+        if( !also ) chosen.clear() ;
+        for( int k = Math.min( from, i ); k <= Math.max( from, i ); k++ ) chosen.add( image( stages.get( k ) ) ) ;
+        chosenChanged() ;
+    }
+
+    /** Selects a stage too, or no longer. The one on display is where selecting starts. */
+    private void chooseAlso( int stage ) {
+        if( chosen.isEmpty() && model.getShown() == Shown.STAGE && stages.contains( model.getStage() ) ) chosen.add( image( model.getStage() ) ) ;
+        if( !chosen.remove( image( stage ) ) ) chosen.add( image( stage ) ) ;
+        anchor = stage ;
+        chosenChanged() ;
     }
 
     /** Marks the stage on display and brings it to the middle; if it isn't listed, brings the nearest before it. */
     private void select() {
+        mark() ;
+        if( model.getShown() == Shown.STAGE ) centre() ;
+    }
+
+    private void mark() {
         int i = stages.indexOf( model.getStage() ) ;
         if( model.getShown() == Shown.STAGE && i >= 0 ) list.setSelectedIndex( i ) ;
         else                                            list.clearSelection() ;
-        if( model.getShown() == Shown.STAGE ) centre() ;
     }
 
     /** Makes the thumbnails as large as the strip allows. */
@@ -178,6 +264,7 @@ public class FilmStrip extends JScrollPane {
         int[] at = { -1 } ;
         JMenuItem video = new JMenuItem( "Play video from here" ), mark = new JMenuItem() ;
         JMenuItem painting = new JMenuItem(), seen = new JMenuItem(), sketch = new JMenuItem() ;
+        List<Component> added = new java.util.ArrayList<>() ;
         JPopupMenu m = new JPopupMenu() {
             @Override
             public void show( Component c, int x, int y ) {
@@ -185,6 +272,26 @@ public class FilmStrip extends JScrollPane {
                 int i = list.locationToIndex( new Point( x, y ) ) ;
                 if( i < 0 || !list.getCellBounds( i, i ).contains( x, y ) ) return ;
                 at[0] = stages.get( i ) ;
+                if( !chosen.contains( image( at[0] ) ) ) clearSelection() ;
+                added.forEach( this::remove ) ;
+                added.clear() ;
+                List<Integer> several = getSelection() ;
+                boolean one = several.size() < 2 ;
+                for( Component item : getComponents() ) item.setVisible( one ) ;       // the rest is about a single stage
+                added.add( groups.moveTo( one ? List.of( at[0] ) : several ) ) ;
+                if( one ) added.add( new JPopupMenu.Separator() ) ;
+                else {
+                    JMenuItem all = new JMenuItem( "Bookmark them" ), clear = new JMenuItem( "Clear the selection" ) ;
+                    all.addActionListener( e -> model.bookmark( several, false ) ) ;
+                    clear.addActionListener( e -> clearSelection() ) ;
+                    added.add( all ) ;
+                    added.add( clear ) ;
+                }
+                for( int k = 0; k < added.size(); k++ ) add( added.get( k ), k ) ;
+                if( !one ) {
+                    super.show( c, x, y ) ;
+                    return ;
+                }
                 mark.setText( model.isBookmarked( at[0] ) ? "Remove bookmark" : "Bookmark" ) ;
                 Painting p = model.paintingOf( at[0] ).orElse( null ) ;
                 boolean isSketch = p != null && p.kind() == Painting.Kind.SKETCH ;
@@ -259,6 +366,11 @@ public class FilmStrip extends JScrollPane {
             }
             if( stage >= model.getStages().size() ) return ;
             Picture picture = model.getStages().get( stage ) ;
+            boolean several = chosen.contains( picture.image() ) ;
+            if( several && !selected ) {          // the look's colours: the list's own are the pale ones for no focus
+                g.setColor( UIManager.getColor( "List.selectionBackground" ) ) ;
+                g.fillRoundRect( 2, 2, w + PAD_X - 4, h + PAD_Y - 4, 8, 8 ) ;
+            }
             ImageStore.Loaded t = model.getOpen() == null ? null : thumbs.get( model.getOpen().file( picture ), list::repaint ) ;
             if( t != null && t.image() != null ) {
                 BufferedImage i = t.image() ;
@@ -274,9 +386,24 @@ public class FilmStrip extends JScrollPane {
             }
             if( model.isBookmarked( stage ) ) Ribbon.paint( g, w + PAD_X / 2, 6, 11 ) ;
             model.paintingOf( stage ).ifPresent( p -> Tag.paint( g, PAD_X / 2 + 5, 11, 18, model.isPaintingVisible( p ) ) ) ;
-            g.setColor( selected ? UiKeys.color( UiKeys.CHOSEN_TEXT ) : list.getForeground() ) ;
+            if( several ) {
+                int d = 18, x = w + PAD_X / 2 - d - 4, y = h + 2 - d ;
+                g.setColor( UIManager.getColor( "List.selectionBackground" ) ) ;
+                g.fillOval( x, y, d, d ) ;
+                g.setColor( UIManager.getColor( "List.selectionForeground" ) ) ;
+                g.setStroke( new BasicStroke( 2 ) ) ;
+                g.drawOval( x, y, d, d ) ;
+                g.drawPolyline( new int[]{ x + 5, x + 8, x + 13 }, new int[]{ y + 9, y + 13, y + 6 }, 3 ) ;
+                g.setStroke( new BasicStroke( 1 ) ) ;
+            }
+            g.setColor( selected ? UiKeys.color( UiKeys.CHOSEN_TEXT ) : several ? UIManager.getColor( "List.selectionForeground" ) : list.getForeground() ) ;
             String s = t != null && t.problem() != null ? "missing" : TimeCode.label( picture.time() ) ;
             FontMetrics f = g.getFontMetrics() ;
+            String group = model.groupOf( stage ) ;
+            if( group != null && model.getShownGroup() == null ) {
+                s += " · " + group ;
+                while( f.stringWidth( s ) > w + PAD_X - 8 && s.length() > 8 ) s = s.substring( 0, s.length() - ( s.endsWith( "…" ) ? 2 : 1 ) ) + "…" ;
+            }
             g.setRenderingHint( RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON ) ;
             g.drawString( s, ( w + PAD_X - f.stringWidth( s ) ) / 2, h + 7 + f.getAscent() ) ;
         }

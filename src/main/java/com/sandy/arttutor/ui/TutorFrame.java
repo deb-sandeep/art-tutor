@@ -1,6 +1,7 @@
 package com.sandy.arttutor.ui;
 
 import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.io.GroupsFile ;
 import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.model.Listing ;
 import com.sandy.arttutor.io.Stages ;
@@ -110,6 +111,7 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
             }
             if( e instanceof TutorEvent.BookmarksChanged b && b.edited() ) saveBookmarks() ;
             if( e instanceof TutorEvent.PaintingsChanged ) savePaintings() ;
+            if( e instanceof TutorEvent.GroupsChanged )    saveGroups() ;
             saveSoon.restart() ;
         } ) ;
         // Saved shortly after every change, not only on exit, so that nothing is lost if the app is stopped
@@ -309,7 +311,8 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
             JOptionPane.showMessageDialog( this, "A tutorial needs at least one stage, so they can't all be deleted.", APP_NAME, JOptionPane.INFORMATION_MESSAGE ) ;
             return ;
         }
-        String what = stages.size() == 1 ? "the stage at " + TimeCode.label( model.getStages().get( stages.get( 0 ) ).time() ) : "the " + stages.size() + " bookmarked stages" ;
+        String what = stages.size() == 1 ? "the stage at " + TimeCode.label( model.getStages().get( stages.get( 0 ) ).time() ) : "the " + stages.size() + " bookmarked stages"
+                      + ( model.getShownGroup() == null ? "" : model.getShownGroup().isEmpty() ? " that are in no group" : " in the group “" + model.getShownGroup() + "”" ) ;
         String then = stages.size() == 1 ? "Its picture goes to the Trash." : "Their pictures go to the Trash." ;
         Object[] options = { "Delete", "Cancel" } ;
         int a = JOptionPane.showOptionDialog( this, "Delete " + what + " from this tutorial?\n" + then, "Delete", JOptionPane.OK_CANCEL_OPTION,
@@ -344,6 +347,15 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         }
         catch( IOException e ) {
             JOptionPane.showMessageDialog( this, "Could not save the bookmarks: " + e.getMessage(), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
+        }
+    }
+
+    private void saveGroups() {
+        try {
+            GroupsFile.write( model.getOpen().folder(), model.getGroupsToSave() ) ;
+        }
+        catch( IOException e ) {
+            JOptionPane.showMessageDialog( this, "Could not save the groups: " + e.getMessage(), APP_NAME, JOptionPane.WARNING_MESSAGE ) ;
         }
     }
 

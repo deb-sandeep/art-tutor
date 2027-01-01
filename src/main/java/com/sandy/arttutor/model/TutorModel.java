@@ -3,6 +3,7 @@ package com.sandy.arttutor.model;
 import com.sandy.arttutor.core.Tutorial ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
 import com.sandy.arttutor.io.BookmarkFile ;
+import com.sandy.arttutor.io.GroupsFile ;
 import com.sandy.arttutor.io.PaintingsFile ;
 import com.sandy.arttutor.io.Workspace ;
 import com.sandy.arttutor.io.Workspace.Entry ;
@@ -15,6 +16,7 @@ import java.io.IOException ;
 import java.util.ArrayList ;
 import java.util.Collections ;
 import java.util.Comparator ;
+import java.util.HashMap ;
 import java.util.LinkedHashMap ;
 import java.util.LinkedHashSet ;
 import java.util.List ;
@@ -49,6 +51,9 @@ public final class TutorModel {
     private final Set<String> added = new LinkedHashSet<>(), hidden = new LinkedHashSet<>() ;    // by image, and by Painting.key()
     private List<String> order = List.of() ;                           // Painting.key()s as the user arranged them; empty for the usual order
     private int         cameFrom = -1 ;                                // the stage to go back to from a painting that is a stage too; -1 for none
+    private final Set<String> groups = new LinkedHashSet<>() ;         // their names
+    private final Map<String, String> groupOf = new HashMap<>() ;      // by image
+    private String      shownGroup ;                                   // empty for the stages in no group, null for all
     private boolean     pinShowing ;
     private boolean     playing ;
     private int         speed = DEFAULT_SPEED ;
@@ -107,6 +112,7 @@ public final class TutorModel {
         if( pinShowing ) needPin() ;
         readBookmarks() ;
         readPaintings() ;
+        readGroups() ;
         cameFrom = -1 ;
         setPlaying( false ) ;
         fire( new TutorEvent.TutorialOpened( e ) ) ;
@@ -197,7 +203,8 @@ public final class TutorModel {
     /** The stages to go through, in order. */
     public List<Integer> getListed() {
         Listing l = getListing() ;
-        return IntStream.range( 0, getStages().size() )
+        String g = getShownGroup() ;
+        return IntStream.range( 0, getStages().size() ).filter( i -> isIn( i, g ) )
                 .filter( i -> l == Listing.ALL || isBookmarked( i ) == ( l == Listing.ONLY_BOOKMARKS ) ).boxed().toList() ;
     }
 
@@ -246,7 +253,10 @@ public final class TutorModel {
             else        pins.put( id, new Pin( Shown.STAGE, i ) ) ;
         }
         if( pins.isEmpty() ) pinShowing = false ;
-        for( Picture p : old ) if( !left.contains( p.image() ) ) bookmarks.remove( p.image() ) ;
+        for( Picture p : old ) if( !left.contains( p.image() ) ) {
+            bookmarks.remove( p.image() ) ;
+            groupOf.remove( p.image() ) ;
+        }
         for( Picture p : old ) if( !left.contains( p.image() ) ) {
             forgetPainting( p.image() ) ;
             leaveOrder( p.image() ) ;
@@ -256,6 +266,7 @@ public final class TutorModel {
         if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
         fire( new TutorEvent.BookmarksChanged( true ) ) ;
         firePaintings() ;
+        fireGroups() ;
         firePicture() ;
         firePins() ;
     }
@@ -292,10 +303,17 @@ public final class TutorModel {
         fire( new TutorEvent.BookmarksChanged( true ) ) ;
     }
 
-    /** Which stages are listed now: all of them if there would be none otherwise. */
+    /** The bookmarked stages in the group that is listed, or all if every stage is. */
+    public List<Integer> getBookmarksInGroup() {
+        String g = getShownGroup() ;
+        return getBookmarks().stream().filter( i -> isIn( i, g ) ).toList() ;
+    }
+
+    /** Which stages of the group are listed now: all of them if there would be none otherwise. */
     public Listing getListing() {
-        int marked = getBookmarks().size() ;
-        return marked == 0 || listing == Listing.WITHOUT_BOOKMARKS && marked == getStages().size() ? Listing.ALL : listing ;
+        int marked = getBookmarksInGroup().size() ;
+        String g = getShownGroup() ;
+        return marked == 0 || listing == Listing.WITHOUT_BOOKMARKS && marked == ( g == null ? getStages().size() : groupSize( g ) ) ? Listing.ALL : listing ;
     }
 
     public void setListing( Listing l ) {
@@ -312,6 +330,119 @@ public final class TutorModel {
             bookmarks = new LinkedHashSet<>() ;        // the file is put aside if new ones are saved
         }
         if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
+    }
+
+    // ---------------- Groups ----------------
+
+    /** The groups' names, in the order of their first stages; those without stages last. */
+    public List<String> getGroups() {
+        Map<String, Integer> first = new HashMap<>() ;
+        for( int i = 0; i < getStages().size(); i++ ) if( groupOf( i ) != null ) first.putIfAbsent( groupOf( i ), i ) ;
+        return groups.stream().sorted( Comparator.comparingInt( g -> first.getOrDefault( g, Integer.MAX_VALUE ) ) ).toList() ;
+    }
+
+    /** @return null if the stage is in no group */
+    public String groupOf( int stage ) {
+        return stage < 0 || stage >= getStages().size() ? null : groupOf.get( getStages().get( stage ).image() ) ;
+    }
+
+    /** @param group empty for the stages in no group */
+    public int groupSize( String group ) {
+        return (int) IntStream.range( 0, getStages().size() ).filter( i -> isIn( i, group ) ).count() ;
+    }
+
+    /** @param group empty for no group, null for any */
+    private boolean isIn( int stage, String group ) {
+        if( group == null ) return true ;
+        String g = groupOf( stage ) ;
+        return group.isEmpty() ? g == null : group.equals( g ) ;
+    }
+
+    /** The only group listed; empty for the stages in no group, null for all stages. */
+    public String getShownGroup() {
+        return shownGroup ;
+    }
+
+    /** Lists one group, and goes to its first stage unless one of it is on display. @param group as for getShownGroup */
+    public void showGroup( String group ) {
+        if( group != null && groupSize( group ) == 0 ) return ;
+        shownGroup = group ;
+        fireGroups() ;
+        List<Integer> l = getListed() ;
+        if( shown != Shown.STAGE || l.isEmpty() || l.contains( stage ) ) return ;
+        setPlaying( false ) ;
+        showStage( l.get( 0 ) ) ;
+    }
+
+    /** Puts stages in a group, out of any other. @param group made if there is none of that name; null for no group */
+    public void moveToGroup( List<Integer> stages, String group ) {
+        String g = group == null ? null : named( group ).orElse( group.strip() ) ;
+        if( g != null && g.isEmpty() ) return ;
+        if( g != null ) groups.add( g ) ;
+        for( int i : stages ) {
+            String image = getStages().get( i ).image() ;
+            if( g == null ) groupOf.remove( image ) ;
+            else            groupOf.put( image, g ) ;
+        }
+        fireGroups() ;
+    }
+
+    /** @return false if another group has that name, or it is no name */
+    public boolean renameGroup( String from, String to ) {
+        String name = to.strip() ;
+        if( !groups.contains( from ) || name.isEmpty() || named( name ).filter( g -> !g.equals( from ) ).isPresent() ) return false ;
+        groups.remove( from ) ;
+        groups.add( name ) ;
+        groupOf.replaceAll( ( image, g ) -> g.equals( from ) ? name : g ) ;
+        if( from.equals( shownGroup ) ) shownGroup = name ;
+        fireGroups() ;
+        return true ;
+    }
+
+    /** Its stages stay, in no group. */
+    public void deleteGroup( String group ) {
+        if( !groups.remove( group ) ) return ;
+        groupOf.values().removeIf( group::equals ) ;
+        fireGroups() ;
+    }
+
+    private Optional<String> named( String name ) {
+        return groups.stream().filter( g -> g.equalsIgnoreCase( name.strip() ) ).findFirst() ;
+    }
+
+    /** As they are saved. */
+    public GroupsFile.Groups getGroupsToSave() {
+        return new GroupsFile.Groups( shownGroup, getGroups().stream().map( g -> new GroupsFile.Group( g,
+                getStages().stream().map( Picture::image ).filter( i -> g.equals( groupOf.get( i ) ) ).toList() ) ).toList() ) ;
+    }
+
+    private void readGroups() {
+        groups.clear() ;
+        groupOf.clear() ;
+        shownGroup = null ;
+        if( open == null ) return ;
+        try {
+            GroupsFile.Groups r = GroupsFile.read( open.folder() ) ;
+            for( GroupsFile.Group g : r.groups() ) {
+                groups.add( g.name() ) ;
+                for( String i : g.stages() ) groupOf.put( i, g.name() ) ;
+            }
+            shownGroup = r.shown() ;
+            checkShownGroup() ;
+        }
+        catch( IOException e ) {
+            // the file is put aside if something is changed
+        }
+    }
+
+    /** Lists all stages again if the group has none left. */
+    private void checkShownGroup() {
+        if( shownGroup != null && ( groups.isEmpty() || groupSize( shownGroup ) == 0 ) ) shownGroup = null ;
+    }
+
+    private void fireGroups() {
+        checkShownGroup() ;
+        fire( new TutorEvent.GroupsChanged() ) ;
     }
 
     // ---------------- Paintings ----------------

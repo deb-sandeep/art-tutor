@@ -51,6 +51,10 @@ and run its `arttutor` script. `mvn test` runs the tests.
   underneath show and hide each one. Drag a picture or its button to put it in another place. Right-click a thumbnail to add its stage, or to say that it is the sketch.
   Stages in the panel have a tag on their thumbnail: filled if shown there, empty if hidden. The choice is kept in
   `paintings.json` in the tutorial's folder.
+- **Groups**: select thumbnails with ⇧-click (up to there) or ⌘-click (one more), right-click one of them and choose
+  "Move to group", then a group or "New group…". Each stage is in one group at most. The button above the thumbnails lists
+  one group only, and the arrows, Play and the bookmark buttons then keep to it. Its menu also renames and deletes groups;
+  deleting one leaves its stages in the tutorial. Groups are kept in `groups.json` in the tutorial's folder.
 - **Duplicates**: "Bookmark duplicates…" (Play menu, or the button under the frames) groups neighbouring
   stages that look the same and bookmarks all but one of each, to hide or delete. A slider sets how alike they must be.
 - **Bookmarks**: B marks the picture on display, or unmarks it; so does a
