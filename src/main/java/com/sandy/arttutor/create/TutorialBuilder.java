@@ -81,7 +81,7 @@ public final class TutorialBuilder {
         if( d.sketch() != null ) {
             double at = d.sketch().time ;
             String image = t.stages().stream().filter( p -> p.time() == at ).findFirst().orElseThrow().image() ;
-            PaintingsFile.write( d.folder(), new PaintingsFile.Choice( image, Set.of(), Set.of() ) ) ;
+            PaintingsFile.write( d.folder(), new PaintingsFile.Choice( image, Set.of(), Set.of(), List.of() ) ) ;
         }
         TutorialFile.write( d.folder(), t ) ;
         DraftFile.delete( d.folder() ) ;

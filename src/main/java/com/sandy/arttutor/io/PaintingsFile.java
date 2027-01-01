@@ -16,7 +16,8 @@ import java.util.Set ;
  * What the Paintings panel shows besides the original and the final painting,
  * in {@code paintings.json} beside the tutorial's own file:
  * <pre>
- * { "version": 1, "sketch": "frames/01-20.png", "added": [ "frames/12-55.png", … ], "hidden": [ "original", "frames/12-55.png" ] }
+ * { "version": 1, "sketch": "frames/01-20.png", "added": [ "frames/12-55.png", … ], "hidden": [ "original", "frames/12-55.png" ],
+ *   "order": [ "final", "original", … ] }
  * </pre>
  * Stages are named by their image, so they hold if others are added or removed.
  */
@@ -28,19 +29,21 @@ public final class PaintingsFile {
      * @param sketch the image of the stage that is the sketch; null for none
      * @param added  the images of the stages the user added
      * @param hidden those not to be seen: images, or ORIGINAL or FINAL
+     * @param order  the same names as the user arranged them; those left out come last, in the usual order
      */
-    public record Choice( String sketch, Set<String> added, Set<String> hidden ) {
+    public record Choice( String sketch, Set<String> added, Set<String> hidden, List<String> order ) {
 
-        public static final Choice NONE = new Choice( null, Set.of(), Set.of() ) ;
+        public static final Choice NONE = new Choice( null, Set.of(), Set.of(), List.of() ) ;
 
         public Choice {
             added  = Set.copyOf( added ) ;
             hidden = Set.copyOf( hidden ) ;
+            order  = List.copyOf( order ) ;
         }
     }
 
     @JsonInclude( JsonInclude.Include.NON_NULL )
-    record Dto( int version, String sketch, List<String> added, List<String> hidden ) {}
+    record Dto( int version, String sketch, List<String> added, List<String> hidden, List<String> order ) {}
 
     private PaintingsFile() {}
 
@@ -50,7 +53,7 @@ public final class PaintingsFile {
         if( !f.isFile() ) return Choice.NONE ;
         try {
             Dto d = JsonStore.JSON.readValue( f, Dto.class ) ;
-            return new Choice( d.sketch(), set( d.added() ), set( d.hidden() ) ) ;
+            return new Choice( d.sketch(), set( d.added() ), set( d.hidden() ), List.copyOf( set( d.order() ) ) ) ;
         }
         catch( IOException | NullPointerException e ) {
             throw JsonStore.unreadable( f, e ) ;
@@ -73,6 +76,7 @@ public final class PaintingsFile {
         catch( IOException e ) {
             Files.move( f.toPath(), new File( folder, NAME + ".bak" ).toPath(), StandardCopyOption.REPLACE_EXISTING ) ;
         }
-        JsonStore.write( f, new Dto( 1, c.sketch(), c.added().stream().sorted().toList(), c.hidden().stream().sorted().toList() ) ) ;
+        JsonStore.write( f, new Dto( 1, c.sketch(), c.added().stream().sorted().toList(), c.hidden().stream().sorted().toList(),
+                                      c.order().isEmpty() ? null : c.order() ) ) ;
     }
 }

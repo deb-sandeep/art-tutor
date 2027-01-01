@@ -14,6 +14,7 @@ import java.io.File ;
 import java.io.IOException ;
 import java.util.ArrayList ;
 import java.util.Collections ;
+import java.util.Comparator ;
 import java.util.LinkedHashMap ;
 import java.util.LinkedHashSet ;
 import java.util.List ;
@@ -46,6 +47,7 @@ public final class TutorModel {
     private Listing     listing = Listing.ALL ;
     private String      sketch ;                                       // the sketch's image; null for none
     private final Set<String> added = new LinkedHashSet<>(), hidden = new LinkedHashSet<>() ;    // by image, and by Painting.key()
+    private List<String> order = List.of() ;                           // Painting.key()s as the user arranged them; empty for the usual order
     private int         cameFrom = -1 ;                                // the stage to go back to from a painting that is a stage too; -1 for none
     private boolean     pinShowing ;
     private boolean     playing ;
@@ -245,7 +247,10 @@ public final class TutorModel {
         }
         if( pins.isEmpty() ) pinShowing = false ;
         for( Picture p : old ) if( !left.contains( p.image() ) ) bookmarks.remove( p.image() ) ;
-        for( Picture p : old ) if( !left.contains( p.image() ) ) forgetPainting( p.image() ) ;
+        for( Picture p : old ) if( !left.contains( p.image() ) ) {
+            forgetPainting( p.image() ) ;
+            leaveOrder( p.image() ) ;
+        }
         cameFrom = -1 ;
         open = new Entry( open.folder(), open.state(), open.title(), now, null ) ;
         if( getBookmarks().isEmpty() ) listing = Listing.ALL ;
@@ -311,7 +316,7 @@ public final class TutorModel {
 
     // ---------------- Paintings ----------------
 
-    /** The pictures for the Paintings panel: the original, the sketch, the final painting, then the stages added, in order. */
+    /** The pictures for the Paintings panel: the original, the sketch, the final painting, then the stages added; or as the user arranged them. */
     public List<Painting> getPaintings() {
         if( open == null ) return List.of() ;
         List<Painting> l = new ArrayList<>() ;
@@ -323,6 +328,7 @@ public final class TutorModel {
             Picture p = getStages().get( i ) ;
             if( i != s && added.contains( p.image() ) ) l.add( new Painting( Painting.Kind.ADDED, p, i ) ) ;
         }
+        l.sort( Comparator.comparingInt( p -> order.contains( p.key() ) ? order.indexOf( p.key() ) : Integer.MAX_VALUE ) ) ;
         return l ;
     }
 
@@ -333,7 +339,7 @@ public final class TutorModel {
 
     /** As it is saved. */
     public PaintingsFile.Choice getPaintingsChoice() {
-        return new PaintingsFile.Choice( sketch, added, hidden ) ;
+        return new PaintingsFile.Choice( sketch, added, hidden, order ) ;
     }
 
     public boolean isPaintingVisible( Painting p ) {
@@ -355,6 +361,28 @@ public final class TutorModel {
     public void removePainting( int stage ) {
         if( stage < 0 || stage >= getStages().size() || paintingOf( stage ).isEmpty() ) return ;
         forgetPainting( getStages().get( stage ).image() ) ;
+        leaveOrder( getStages().get( stage ).image() ) ;      // added again, it comes last
+        firePaintings() ;
+    }
+
+    /** Moves a painting to just before or after another. */
+    public void movePainting( Painting p, Painting to, boolean after ) {
+        List<String> was = getPaintings().stream().map( Painting::key ).toList(), l = new ArrayList<>( was ) ;
+        if( p.key().equals( to.key() ) || !l.contains( to.key() ) || !l.remove( p.key() ) ) return ;
+        l.add( l.indexOf( to.key() ) + ( after ? 1 : 0 ), p.key() ) ;
+        if( l.equals( was ) ) return ;
+        order = List.copyOf( l ) ;
+        firePaintings() ;
+    }
+
+    public boolean isPaintingsArranged() {
+        return !order.isEmpty() ;
+    }
+
+    /** Puts the paintings back in the usual order. */
+    public void resetPaintingsOrder() {
+        if( order.isEmpty() ) return ;
+        order = List.of() ;
         firePaintings() ;
     }
 
@@ -403,6 +431,10 @@ public final class TutorModel {
         if( image.equals( sketch ) ) sketch = null ;
     }
 
+    private void leaveOrder( String image ) {
+        order = order.stream().filter( k -> !k.equals( image ) ).toList() ;
+    }
+
     private void readPaintings() {
         PaintingsFile.Choice c = PaintingsFile.Choice.NONE ;
         try {
@@ -412,6 +444,7 @@ public final class TutorModel {
             // the file is put aside if something is changed
         }
         sketch = c.sketch() ;
+        order  = c.order() ;
         added.clear() ;
         added.addAll( c.added() ) ;
         hidden.clear() ;

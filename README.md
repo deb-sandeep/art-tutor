@@ -48,7 +48,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
   move about in it, and the bar at the top to move the window. The grid is the
   same as the display's.
 - **Paintings**: the original, the sketch, the final painting and any stage you add. The buttons
-  underneath show and hide each one. Right-click a thumbnail to add its stage, or to say that it is the sketch.
+  underneath show and hide each one. Drag a picture or its button to put it in another place. Right-click a thumbnail to add its stage, or to say that it is the sketch.
   Stages in the panel have a tag on their thumbnail: filled if shown there, empty if hidden. The choice is kept in
   `paintings.json` in the tutorial's folder.
 - **Duplicates**: "Bookmark duplicates…" (Play menu, or the button under the frames) groups neighbouring

@@ -57,6 +57,8 @@ public class PictureView extends JComponent {
         void paint( Graphics2D g, int width, int height ) ;
     }
 
+    /** Moved further than this while pressed, the mouse is dragging, not clicking. */
+    public static final int DRAG = 6 ;
     private static final int OUTLINE = 3, GAP = 2 ;
 
     private final ImageStore store ;
@@ -185,8 +187,13 @@ public class PictureView extends JComponent {
         if( already ) return ;
         setCursor( Cursor.getPredefinedCursor( Cursor.HAND_CURSOR ) ) ;
         MouseAdapter m = new MouseAdapter() {
+            private java.awt.Point from ;
             @Override public void mousePressed( MouseEvent e ) {
-                if( e.getButton() == MouseEvent.BUTTON1 && !e.isPopupTrigger() && picture().contains( e.getPoint() ) ) onClick.run() ;
+                from = e.getButton() == MouseEvent.BUTTON1 && !e.isPopupTrigger() && picture().contains( e.getPoint() ) ? e.getPoint() : null ;
+            }
+            @Override public void mouseReleased( MouseEvent e ) {
+                if( from != null && from.distance( e.getPoint() ) <= DRAG ) onClick.run() ;
+                from = null ;
             }
             @Override public void mouseEntered( MouseEvent e ) { hovered = true ;  repaint() ; }
             @Override public void mouseExited( MouseEvent e )  { hovered = false ; repaint() ; }

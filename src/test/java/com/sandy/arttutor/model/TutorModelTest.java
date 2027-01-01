@@ -269,15 +269,33 @@ public class TutorModelTest {
         m.setSketch( 0 ) ;
         m.addPainting( 2 ) ;
         m.setPaintingVisible( m.paintingOf( 2 ).get(), false ) ;
+        m.movePainting( m.paintingOf( 2 ).get(), m.getPaintings().get( 0 ), false ) ;
         PaintingsFile.write( dir.toFile(), m.getPaintingsChoice() ) ;
         m.open( null ) ;
         assertEquals( List.of(), m.getPaintings() ) ;
         m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
-        assertEquals( List.of( "Original", "Sketch", "0:03 hidden" ), paintings() ) ;
+        assertEquals( List.of( "0:03 hidden", "Original", "Sketch" ), paintings() ) ;
         m.stagesRemoved( Stages.remove( dir.toFile(), Set.of( "1.png" ), f -> true ).tutorial() ) ;
-        assertEquals( List.of( "Original", "0:03 hidden" ), paintings() ) ;
-        assertEquals( 1, m.getPaintings().get( 1 ).stage() ) ;
+        assertEquals( List.of( "0:03 hidden", "Original" ), paintings() ) ;
+        assertEquals( 1, m.getPaintings().get( 0 ).stage() ) ;
         for( File f : dir.toFile().listFiles() ) assertTrue( f.delete() ) ;
         assertTrue( dir.toFile().delete() ) ;
+    }
+
+    @Test
+    public void paintingsCanBeArranged() {
+        m.addPainting( 1 ) ;
+        assertFalse( m.isPaintingsArranged() ) ;
+        m.movePainting( m.getPaintings().get( 2 ), m.getPaintings().get( 0 ), false ) ;
+        assertEquals( List.of( "0:02", "Original", "Final painting" ), paintings() ) ;
+        m.movePainting( m.getPaintings().get( 0 ), m.getPaintings().get( 1 ), true ) ;
+        assertEquals( List.of( "Original", "0:02", "Final painting" ), paintings() ) ;
+        m.addPainting( 0 ) ;
+        assertEquals( "a new one comes last", List.of( "Original", "0:02", "Final painting", "0:01" ), paintings() ) ;
+        m.setSketch( 1 ) ;
+        assertEquals( "it keeps its place", List.of( "Original", "Sketch", "Final painting", "0:01" ), paintings() ) ;
+        m.resetPaintingsOrder() ;
+        assertEquals( List.of( "Original", "Sketch", "Final painting", "0:01" ), paintings() ) ;
+        assertFalse( m.isPaintingsArranged() ) ;
     }
 }
