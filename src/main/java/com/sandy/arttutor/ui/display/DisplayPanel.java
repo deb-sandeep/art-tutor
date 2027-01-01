@@ -195,7 +195,8 @@ public class DisplayPanel extends SectionPanel {
         getActionMap().put( "stopSelecting", new AbstractAction() {
             @Override
             public void actionPerformed( java.awt.event.ActionEvent e ) {
-                if( pips.stopChoosing() )                    return ;
+                if( beforeEscape.getAsBoolean() )            return ;
+                else if( pips.stopChoosing() )                    return ;
                 else if( video.stopChoosing() )              return ;
                 else if( view.isSelecting() )                view.setSelecting( false ) ;
                 else if( !video.isIn( VideoPlace.WINDOW ) ) video.close() ;
@@ -204,6 +205,13 @@ public class DisplayPanel extends SectionPanel {
         } ) ;
         actions.get( Id.GRID ).putValue( javax.swing.Action.SELECTED_KEY, grid.showing() ) ;
         arrangeVideo() ;
+    }
+
+    private java.util.function.BooleanSupplier beforeEscape = () -> false ;
+
+    /** @param b asked first when Esc is pressed; true if it had something to stop */
+    public void setBeforeEscape( java.util.function.BooleanSupplier b ) {
+        beforeEscape = b ;
     }
 
     private VideoDeck video() {               // the film strip is made before it

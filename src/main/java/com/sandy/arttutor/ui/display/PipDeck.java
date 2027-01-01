@@ -11,7 +11,7 @@ import com.sandy.arttutor.ui.common.PictureView.Overlay ;
 import com.sandy.arttutor.ui.common.PictureView.Zone ;
 import com.sandy.arttutor.ui.common.Prefs ;
 import com.sandy.arttutor.ui.display.PictureInPicture.Place ;
-import com.sandy.arttutor.ui.display.PictureInPicture.Tool ;
+import com.sandy.arttutor.ui.display.BarView.Tool ;
 
 import javax.swing.Icon ;
 import javax.swing.JMenu ;

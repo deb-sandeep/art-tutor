@@ -8,7 +8,10 @@ import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView ;
+import com.sandy.arttutor.ui.common.Pinch ;
+import com.sandy.arttutor.ui.common.Prefs ;
 import com.sandy.arttutor.ui.common.SectionPanel ;
+import com.sandy.arttutor.ui.display.PaintingView ;
 import com.sandy.arttutor.ui.theme.UiKeys ;
 
 import javax.swing.JComponent ;
@@ -17,6 +20,7 @@ import javax.swing.JPanel ;
 import javax.swing.JPopupMenu ;
 import javax.swing.JToggleButton ;
 import javax.swing.SwingUtilities ;
+import javax.swing.Timer ;
 import java.awt.Cursor ;
 import java.awt.Dimension ;
 import java.awt.Graphics ;
@@ -28,42 +32,50 @@ import java.util.ArrayList ;
 import java.util.HashMap ;
 import java.util.List ;
 import java.util.Map ;
+import java.util.prefs.Preferences ;
 
 /**
  * The original, the sketch, the final painting and the stages the user has
  * added, one above the other. They grow and shrink with the panel so that all
  * are in view; when there are many, in columns. Clicking one shows it in the
  * display panel; clicking again goes back. The buttons underneath show and
- * hide each. Dragging a picture or a button puts it in another place.
+ * hide each. Dragging a picture or a button puts it in another place. Each
+ * picture can be zoomed; then a drag moves it about, and its bar is for the rest.
  */
 public class PaintingsPanel extends SectionPanel {
 
     private static final int PAD = 8, CAPTION_GAP = 2, GROUP_GAP = 14, CHIP_GAP = 5 ;
-    private static final int FRAME = 10 ;                      // the views' own room for their outlines
+    private static final int EDGE = 5, LINE = 3, FRAME = 2 * EDGE ;       // room round a picture for its outline
 
     /** One painting and what shows it. */
-    private record Row( Painting painting, PictureView view, JLabel caption, JToggleButton chip ) {}
+    private record Row( Painting painting, PaintingView view, Rectangle place, JLabel caption, JToggleButton chip ) {}
 
     /** Beside another painting. @param line where to show it */
     private record Drop( Painting to, boolean after, Rectangle line ) {}
 
     private final TutorModel  model ;
     private final ImageStore  store ;
+    private final Preferences prefs ;
+    private boolean           restoring ;                              // the pictures are being zoomed as they were left
     private final Body        body  = new Body() ;
     private final JLabel      empty = new JLabel( "All are hidden", JLabel.CENTER ) ;
     private List<Row>         rows  = List.of() ;
     private Drop              drop ;                                       // where what is being dragged would go; null for nowhere
-    private final Map<String, PictureView> views = new HashMap<>() ;       // by key, kept so that they don't flash
+    private final Map<String, PaintingView> views = new HashMap<>() ;       // by key, kept so that they don't flash
 
-    public PaintingsPanel( TutorModel model, ImageStore store ) {
+    public PaintingsPanel( TutorModel model, ImageStore store, Preferences prefs ) {
         super( "Paintings" ) ;
         this.model = model ;
         this.store = store ;
+        this.prefs = prefs.node( "paintingViews" ) ;
         setBody( body ) ;
+        Pinch.listen( body, this::pinch ) ;
         setMinimumSize( new Dimension( 140, 80 ) ) ;
         model.addListener( e -> {
             if( e instanceof TutorEvent.TutorialOpened ) {
                 views.clear() ;
+                hovered = null ;
+                looks = readLooks() ;
                 fill() ;
             }
             else if( e instanceof TutorEvent.PaintingsChanged ) fill() ;
@@ -73,17 +85,25 @@ public class PaintingsPanel extends SectionPanel {
 
     private void fill() {
         body.removeAll() ;
+        views.values().forEach( PaintingView::hideBar ) ;
+        hovered = null ;
         List<Row> l = new ArrayList<>() ;
         for( Painting p : model.getPaintings() ) {
             boolean seen = model.isPaintingVisible( p ) ;
-            PictureView v = views.computeIfAbsent( p.key(), k -> {
-                PictureView n = new PictureView( store ) ;
+            PaintingView v = views.computeIfAbsent( p.key(), k -> {
+                PaintingView n = new PaintingView( store, this::saveLooks ) ;
+                restoring = true ;
+                n.setLookText( looks.getOrDefault( k, "" ) ) ;
+                restoring = false ;
+                n.addMouseListener( new MouseAdapter() {
+                    @Override public void mouseEntered( MouseEvent e ) { hovered = n ;    body.repaint() ; }
+                    @Override public void mouseExited( MouseEvent e )  { hovered = null ; body.repaint() ; }
+                } ) ;
                 letDrag( n, k ) ;
                 return n ;
             } ) ;
             v.setOnClick( () -> model.show( p ) ) ;       // again: the stage may have another number now
-            v.setToolTipText( "Show in the display panel; click again to go back. Drag to another place. Right-click for more." ) ;
-            v.setComponentPopupMenu( menu( p ) ) ;
+            v.setComponentPopupMenu( menu( p, v ) ) ;
             JLabel c = new JLabel( p.title() ) ;
             c.putClientProperty( FlatClientProperties.STYLE_CLASS, "small" ) ;
             JToggleButton b = new JToggleButton( p.kind() == Kind.FINAL ? "Final" : p.title(), seen ) ;
@@ -93,9 +113,9 @@ public class PaintingsPanel extends SectionPanel {
             b.setFocusable( false ) ;
             b.setToolTipText( ( seen ? "Hide " : "Show " ) + name( p ) + "; drag to another place" ) ;
             b.addActionListener( e -> model.setPaintingVisible( p, b.isSelected() ) ) ;
-            b.setComponentPopupMenu( menu( p ) ) ;
+            b.setComponentPopupMenu( menu( p, v ) ) ;
             letDrag( b, p.key() ) ;
-            l.add( new Row( p, v, c, b ) ) ;
+            l.add( new Row( p, v, new Rectangle(), c, b ) ) ;
             body.add( b ) ;
             if( !seen ) continue ;
             v.setFile( model.getOpen().file( p.picture() ) ) ;
@@ -103,21 +123,82 @@ public class PaintingsPanel extends SectionPanel {
             body.add( v ) ;
         }
         rows = l ;
+        List<String> keys = l.stream().map( r -> r.painting().key() ).toList() ;
+        looks.keySet().retainAll( keys ) ;                       // added again, they start whole
+        if( views.keySet().retainAll( keys ) ) saveLooks() ;
         if( !l.isEmpty() && seen().isEmpty() ) body.add( empty ) ;
         showChosen() ;
         body.revalidate() ;
         body.repaint() ;
     }
 
+    // ---------------- Zooming ----------------
+
+    private PaintingView hovered ;
+    private final Timer  flush = new Timer( 400, e -> Prefs.flush( prefs() ) ) ;       // not for each step of a drag
+
+    private Preferences prefs() {
+        return prefs ;
+    }
+
+    private Map<String, String> looks = new HashMap<>() ;     // by Painting.key(), as the tutorial was left
+
+    /** Only those zoomed in, by key: "final=2.0,0.5,0.4;frames/01-20.png=…". */
+    private void saveLooks() {
+        if( restoring || model.getOpen() == null ) return ;
+        StringBuilder s = new StringBuilder() ;
+        views.forEach( ( k, v ) -> {
+            String one = k + "=" + v.lookText() + ";" ;
+            if( v.isZoomed() && s.length() + one.length() <= Preferences.MAX_VALUE_LENGTH ) s.append( one ) ;
+        } ) ;
+        String key = Prefs.key( model.getOpen().folder() ) ;
+        if( s.isEmpty() ) prefs.remove( key ) ;
+        else              prefs.put( key, s.toString() ) ;
+        flush.setRepeats( false ) ;
+        flush.restart() ;
+    }
+
+    private Map<String, String> readLooks() {
+        Map<String, String> m = new HashMap<>() ;
+        if( model.getOpen() == null ) return m ;
+        for( String s : prefs.get( Prefs.key( model.getOpen().folder() ), "" ).split( ";" ) ) {
+            int i = s.lastIndexOf( '=' ) ;
+            if( i > 0 ) m.put( s.substring( 0, i ), s.substring( i + 1 ) ) ;
+        }
+        return m ;
+    }
+
+    private void pinch( double factor ) {
+        Point at = hovered == null ? null : hovered.getMousePosition() ;
+        if( at != null ) hovered.zoomBy( factor, at ) ;
+    }
+
+    /** @return true if an area to zoom to was being chosen in one */
+    public boolean stopChoosing() {
+        boolean was = false ;
+        for( PaintingView v : views.values() ) was |= v.stopChoosing() ;
+        return was ;
+    }
+
+    // ---------------- What can be done with one ----------------
+
     private static String name( Painting p ) {
         return p.kind() == Kind.ADDED ? "the stage at " + p.title() : "the " + p.title().toLowerCase() ;
     }
 
-    private JPopupMenu menu( Painting p ) {
+    private JPopupMenu menu( Painting p, PaintingView v ) {
         JPopupMenu m = new JPopupMenu() ;
         m.add( "Open in a small window" ).addActionListener( e -> model.pin( p.pin() ) ) ;
         boolean seen = model.isPaintingVisible( p ) ;
         m.add( seen ? "Hide" : "Show" ).addActionListener( e -> model.setPaintingVisible( p, !seen ) ) ;
+        if( seen ) {
+            m.addSeparator() ;
+            m.add( "Zoom to an area…" ).addActionListener( e -> v.chooseArea() ) ;
+            m.add( "Zoom in" ).addActionListener( e -> v.zoom( 1 ) ) ;
+            m.add( "Zoom out" ).addActionListener( e -> v.zoom( -1 ) ) ;
+            m.add( "Reset view" ).addActionListener( e -> v.resetView() ) ;
+            m.addSeparator() ;
+        }
         List<Painting> near = model.getPaintings().stream().filter( x -> !seen || model.isPaintingVisible( x ) ).toList() ;     // a step over a hidden one wouldn't show
         int at = near.indexOf( p ) ;
         if( at > 0 )               m.add( "Move earlier" ).addActionListener( e -> model.movePainting( p, near.get( at - 1 ), false ) ) ;
@@ -136,7 +217,8 @@ public class PaintingsPanel extends SectionPanel {
 
             @Override
             public void mousePressed( MouseEvent e ) {
-                from     = SwingUtilities.isLeftMouseButton( e ) && !e.isPopupTrigger() ? e.getPoint() : null ;
+                boolean own = c instanceof PaintingView v && v.isDragOwn( e.getPoint() ) ;       // moves the picture within its frame
+                from     = SwingUtilities.isLeftMouseButton( e ) && !e.isPopupTrigger() && !own ? e.getPoint() : null ;
                 dragging = false ;
             }
 
@@ -177,7 +259,7 @@ public class PaintingsPanel extends SectionPanel {
         Row best = null ;
         double least = Double.MAX_VALUE ;
         for( Row r : chips ? rows : seen() ) {
-            Rectangle b = chips ? r.chip().getBounds() : r.view().getBounds() ;
+            Rectangle b = chips ? r.chip().getBounds() : r.place() ;
             double dx = Math.max( 0, Math.max( b.x - at.x, at.x - b.x - b.width ) ), dy = Math.max( 0, Math.max( b.y - at.y, at.y - b.y - b.height ) ) ;
             double d = Math.hypot( dx, chips ? dy * 3 : dy ) ;                     // along a row of buttons first
             if( d >= least ) continue ;
@@ -186,7 +268,7 @@ public class PaintingsPanel extends SectionPanel {
         }
         if( best == null ) return null ;
         boolean across = chips || body.columns > 1 ;
-        Rectangle b = chips ? best.chip().getBounds() : best.view().getBounds() ;
+        Rectangle b = chips ? best.chip().getBounds() : best.place() ;
         boolean after = across ? at.x > b.getCenterX() : at.y > b.getCenterY() ;
         Rectangle line = across ? new Rectangle( after ? b.x + b.width : b.x - 4, b.y, 4, b.height )
                                 : new Rectangle( b.x, after ? b.y + b.height + 2 : best.caption().getY() - 5, b.width, 4 ) ;
@@ -198,7 +280,7 @@ public class PaintingsPanel extends SectionPanel {
     }
 
     private void showChosen() {
-        for( Row r : rows ) r.view().setChosen( model.isOnDisplay( r.painting() ) ) ;
+        body.repaint() ;
     }
 
     /** Lays the pictures out at one width, centred top to bottom, with the buttons underneath. */
@@ -221,6 +303,13 @@ public class PaintingsPanel extends SectionPanel {
         @Override
         protected void paintChildren( Graphics g ) {
             super.paintChildren( g ) ;
+            for( Row r : seen() ) {
+                boolean chosen = model.isOnDisplay( r.painting() ) ;
+                if( !chosen && r.view() != hovered ) continue ;
+                g.setColor( UiKeys.color( chosen ? UiKeys.CHOSEN : UiKeys.HOVER ) ) ;
+                Rectangle o = r.place() ;
+                for( int i = 0; i < LINE; i++ ) g.drawRect( o.x + i, o.y + i, o.width - 1 - 2 * i, o.height - 1 - 2 * i ) ;
+            }
             if( drop == null ) return ;
             g.setColor( UiKeys.color( UiKeys.REACHED ) ) ;
             g.fillRect( drop.line().x, drop.line().y, drop.line().width, drop.line().height ) ;
@@ -280,7 +369,8 @@ public class PaintingsPanel extends SectionPanel {
                     Row r = here.get( k ) ;
                     int x = left + ( k - i ) * ( w + FRAME + PAD ), h = (int) Math.round( w / r.view().aspect() ) + FRAME ;
                     r.caption().setBounds( x + FRAME / 2, y, w, cap ) ;
-                    r.view().setBounds( x, y + cap + CAPTION_GAP, w + FRAME, h ) ;
+                    r.place().setBounds( x, y + cap + CAPTION_GAP, w + FRAME, h ) ;
+                    r.view().setBounds( r.place().x + EDGE, r.place().y + EDGE, w, h - FRAME ) ;
                     high = Math.max( high, h ) ;
                 }
                 y += cap + CAPTION_GAP + high + GROUP_GAP ;

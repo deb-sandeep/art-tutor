@@ -86,8 +86,9 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
         actions = new TutorActions( model, themes, this ) ;
         ImageStore pictures = new ImageStore( 0, 24 ) ;
         LibraryPanel   library   = new LibraryPanel( model, actions, this::choose, this::freeSpace ) ;
-        PaintingsPanel paintings = new PaintingsPanel( model, pictures ) ;
+        PaintingsPanel paintings = new PaintingsPanel( model, pictures, prefs ) ;
         display = new DisplayPanel( model, actions, pictures ) ;
+        display.setBeforeEscape( paintings::stopChoosing ) ;
         display.setFocusable( true ) ;
         panes = new Panes( library, paintings, display, prefs, this::panesChanged ) ;
         actions.follow( panes ) ;

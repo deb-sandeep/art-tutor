@@ -3,8 +3,6 @@ package com.sandy.arttutor.ui.common;
 import com.sandy.arttutor.ui.theme.UiKeys ;
 
 import javax.swing.JComponent ;
-import java.awt.BasicStroke ;
-import java.awt.Cursor ;
 import java.awt.Dimension ;
 import java.awt.FontMetrics ;
 import java.awt.Graphics ;
@@ -12,8 +10,6 @@ import java.awt.Graphics2D ;
 import java.awt.GraphicsConfiguration ;
 import java.awt.Rectangle ;
 import java.awt.RenderingHints ;
-import java.awt.event.MouseAdapter ;
-import java.awt.event.MouseEvent ;
 import java.awt.image.BufferedImage ;
 import java.awt.image.VolatileImage ;
 import java.io.File ;
@@ -59,7 +55,6 @@ public class PictureView extends JComponent {
 
     /** Moved further than this while pressed, the mouse is dragging, not clicking. */
     public static final int DRAG = 6 ;
-    private static final int OUTLINE = 3, GAP = 2 ;
 
     private final ImageStore store ;
     private BufferedImage image ;
@@ -67,8 +62,7 @@ public class PictureView extends JComponent {
     private File          file ;
     private Overlay       overlay ;
     private Zone          zone = Zone.ALL ;
-    private boolean       chosen, hovered, marked ;
-    private Runnable      onClick ;
+    private boolean       marked ;
     private boolean       moving ;
     private VolatileImage onCard ;             // the moving picture, in the graphics card's memory
 
@@ -174,43 +168,15 @@ public class PictureView extends JComponent {
         return 0 ;
     }
 
-    /** Outlines the picture. */
-    public void setChosen( boolean b ) {
-        chosen = b ;
-        repaint() ;
-    }
-
-    /** Makes the picture clickable, or changes what a click does. */
-    public void setOnClick( Runnable r ) {
-        boolean already = onClick != null ;
-        onClick = r ;
-        if( already ) return ;
-        setCursor( Cursor.getPredefinedCursor( Cursor.HAND_CURSOR ) ) ;
-        MouseAdapter m = new MouseAdapter() {
-            private java.awt.Point from ;
-            @Override public void mousePressed( MouseEvent e ) {
-                from = e.getButton() == MouseEvent.BUTTON1 && !e.isPopupTrigger() && picture().contains( e.getPoint() ) ? e.getPoint() : null ;
-            }
-            @Override public void mouseReleased( MouseEvent e ) {
-                if( from != null && from.distance( e.getPoint() ) <= DRAG ) onClick.run() ;
-                from = null ;
-            }
-            @Override public void mouseEntered( MouseEvent e ) { hovered = true ;  repaint() ; }
-            @Override public void mouseExited( MouseEvent e )  { hovered = false ; repaint() ; }
-        } ;
-        addMouseListener( m ) ;
-    }
-
     /** Width over height of what is shown of the picture; a guess until it is read. */
     public double aspect() {
         double whole = image == null ? 1.7 : image.getWidth() / (double) image.getHeight() ;
         return whole * zone.width() / zone.height() ;
     }
 
-    /** Where the picture is drawn. Clickable pictures leave room for the outline. */
+    /** Where the picture is drawn. */
     public Rectangle picture() {
-        int m = onClick == null ? 0 : OUTLINE + GAP ;
-        int w = Math.max( 1, getWidth() - 2 * m ), h = Math.max( 1, getHeight() - 2 * m ) ;
+        int w = Math.max( 1, getWidth() ), h = Math.max( 1, getHeight() ) ;
         double a = aspect() ;
         int pw = (int) Math.round( Math.min( w, h * a ) ), ph = (int) Math.round( Math.min( h, w / a ) ) ;
         return new Rectangle( ( getWidth() - pw ) / 2, ( getHeight() - ph ) / 2, Math.max( 1, pw ), Math.max( 1, ph ) ) ;
@@ -246,12 +212,6 @@ public class PictureView extends JComponent {
             o.dispose() ;
             Rectangle seen = r.intersection( new Rectangle( getSize() ) ) ;
             if( marked ) Ribbon.paint( g, seen.x + seen.width, seen.y + markTop(), 16 ) ;
-            if( chosen || hovered && onClick != null ) {
-                g.setColor( UiKeys.color( chosen ? UiKeys.CHOSEN : UiKeys.HOVER ) ) ;
-                g.setStroke( new BasicStroke( OUTLINE ) ) ;
-                double d = GAP + OUTLINE / 2.0 ;
-                g.draw( new java.awt.geom.Rectangle2D.Double( r.x - d, r.y - d, r.width + 2 * d, r.height + 2 * d ) ) ;
-            }
         }
         finally {
             g.dispose() ;

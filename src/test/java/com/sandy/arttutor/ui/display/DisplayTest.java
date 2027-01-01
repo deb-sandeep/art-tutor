@@ -4,7 +4,7 @@ import com.sandy.arttutor.ui.common.Icons.Glyph ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView.Zone ;
 import com.sandy.arttutor.ui.display.PictureInPicture.Place ;
-import com.sandy.arttutor.ui.display.PictureInPicture.Tool ;
+import com.sandy.arttutor.ui.display.BarView.Tool ;
 import com.sandy.arttutor.ui.display.ZoomView.Look ;
 import org.junit.Test ;
 

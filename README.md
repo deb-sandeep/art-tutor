@@ -49,6 +49,8 @@ and run its `arttutor` script. `mvn test` runs the tests.
   same as the display's.
 - **Paintings**: the original, the sketch, the final painting and any stage you add. The buttons
   underneath show and hide each one. Drag a picture or its button to put it in another place. Right-click a thumbnail to add its stage, or to say that it is the sketch.
+  Each picture can be zoomed like a small window: point at it for the buttons, or pinch, or scroll with ⌘. Once zoomed in, drag it
+  to move about in it, and drag the bar at its top to put it in another place.
   Stages in the panel have a tag on their thumbnail: filled if shown there, empty if hidden. The choice is kept in
   `paintings.json` in the tutorial's folder.
 - **Groups**: select thumbnails with ⇧-click (up to there) or ⌘-click (one more), right-click one of them and choose
