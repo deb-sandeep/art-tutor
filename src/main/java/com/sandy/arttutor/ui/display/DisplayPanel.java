@@ -8,6 +8,7 @@ import com.sandy.arttutor.ui.TutorActions ;
 import com.sandy.arttutor.ui.TutorActions.Id ;
 import com.sandy.arttutor.ui.common.Icons ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
+import com.sandy.arttutor.ui.common.Finder ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView.Zone ;
 import com.sandy.arttutor.ui.common.Pinch ;
@@ -87,6 +88,7 @@ public class DisplayPanel extends SectionPanel {
         JPopupMenu keep = new JPopupMenu() ;
         keep.add( actions.get( Id.PIN_DISPLAYED ) ) ;
         keep.add( actions.get( Id.PLAY_VIDEO ) ) ;
+        keep.add( Finder.LABEL ).addActionListener( e -> model.displayedFile().ifPresent( f -> Finder.show( this, java.util.List.of( f ) ) ) ) ;
         view.setComponentPopupMenu( keep ) ;
 
         video = new VideoDeck( model, store, prefs, view::getZone, this::lookChanged, this::arrangeVideo, strip::setVideoTime ) ;

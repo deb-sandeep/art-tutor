@@ -6,6 +6,7 @@ import com.sandy.arttutor.model.Painting.Kind ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
+import com.sandy.arttutor.ui.common.Finder ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView ;
 import com.sandy.arttutor.ui.common.Pinch ;
@@ -189,6 +190,7 @@ public class PaintingsPanel extends SectionPanel {
     private JPopupMenu menu( Painting p, PaintingView v ) {
         JPopupMenu m = new JPopupMenu() ;
         m.add( "Open in a small window" ).addActionListener( e -> model.pin( p.pin() ) ) ;
+        m.add( Finder.LABEL ).addActionListener( e -> model.file( p.pin() ).ifPresent( f -> Finder.show( this, List.of( f ) ) ) ) ;
         boolean seen = model.isPaintingVisible( p ) ;
         m.add( seen ? "Hide" : "Show" ).addActionListener( e -> model.setPaintingVisible( p, !seen ) ) ;
         if( seen ) {

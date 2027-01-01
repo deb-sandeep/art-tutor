@@ -6,6 +6,7 @@ import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.ui.common.Icons.Glyph ;
+import com.sandy.arttutor.ui.common.Finder ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.PictureView.Overlay ;
 import com.sandy.arttutor.ui.common.PictureView.Zone ;
@@ -190,6 +191,7 @@ class PipDeck {
                 add( item( "Zoom out",         () -> w.zoom( -1 ) ) ) ;
                 add( item( "Reset view",       () -> w.setLook( ZoomView.Look.WHOLE ) ) ) ;
                 addSeparator() ;
+                add( item( Finder.LABEL,       () -> model.file( model.getPins().get( id ) ).ifPresent( f -> Finder.show( easel, List.of( f ) ) ) ) ) ;
                 add( item( "Another window",   () -> model.pin( model.getPins().get( id ) ) ) ) ;
                 add( item( "Close",            () -> model.unpin( id ) ) ) ;
                 super.show( c, x, y ) ;

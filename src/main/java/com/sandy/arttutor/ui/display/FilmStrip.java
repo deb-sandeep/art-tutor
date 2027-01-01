@@ -9,6 +9,7 @@ import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.TutorModel.Block ;
 import com.sandy.arttutor.model.event.TutorEvent ;
+import com.sandy.arttutor.ui.common.Finder ;
 import com.sandy.arttutor.ui.common.ImageStore ;
 import com.sandy.arttutor.ui.common.Ribbon ;
 import com.sandy.arttutor.ui.common.Tag ;
@@ -397,6 +398,10 @@ public class FilmStrip extends JScrollPane {
         getHorizontalScrollBar().setUnitIncrement( w / 3 ) ;
     }
 
+    private void showInFinder( List<Integer> l ) {
+        Finder.show( this, l.stream().map( i -> model.getOpen().file( model.getStages().get( i ) ) ).toList() ) ;
+    }
+
     private JPopupMenu menu( Runnable onPlayVideo, Runnable onDelete ) {
         int[] at = { -1 } ;
         JMenuItem video = new JMenuItem( "Play video from here" ), mark = new JMenuItem() ;
@@ -426,7 +431,10 @@ public class FilmStrip extends JScrollPane {
                     JMenuItem all = new JMenuItem( "Bookmark them" ), clear = new JMenuItem( "Clear the selection" ) ;
                     all.addActionListener( e -> model.bookmark( several, false ) ) ;
                     clear.addActionListener( e -> clearSelection() ) ;
+                    JMenuItem finder = new JMenuItem( Finder.LABEL ) ;
+                    finder.addActionListener( e -> showInFinder( several ) ) ;
                     added.add( all ) ;
+                    added.add( finder ) ;
                     added.add( clear ) ;
                 }
                 for( int k = 0; k < added.size(); k++ ) add( added.get( k ), k ) ;
@@ -458,6 +466,7 @@ public class FilmStrip extends JScrollPane {
         m.add( sketch ) ;
         m.addSeparator() ;
         m.add( "Open in a small window" ).addActionListener( e -> model.pin( new Pin( Shown.STAGE, at[0] ) ) ) ;
+        m.add( Finder.LABEL ).addActionListener( e -> showInFinder( List.of( at[0] ) ) ) ;
         video.addActionListener( e -> {
             model.showStage( at[0] ) ;
             onPlayVideo.run() ;

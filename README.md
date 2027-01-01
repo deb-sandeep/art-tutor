@@ -67,6 +67,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
   under the thumbnails list only the bookmarks, hide them, or delete them all;
   the arrows and Play go through just what is listed. Bookmarks are kept in
   `bookmarks.json` in the tutorial's folder.
+- **Finding a file**: right-click any picture, or several selected thumbnails, and choose "Show in Finder".
 - **Deleting a stage**: Delete, or a right-click on its thumbnail. It asks first,
   and the picture goes to the Trash.
 - **Toolbar**: the button in the Display's header hides or shows the row of
