@@ -365,16 +365,52 @@ public class TutorModelTest {
         m.moveToGroup( List.of( 0 ), "Sky" ) ;
         m.moveToGroup( List.of( 1, 2 ), "Sea" ) ;
         m.showGroup( "Sea" ) ;
+        m.setCollapsed( "Sky", true ) ;
         GroupsFile.write( dir.toFile(), m.getGroupsToSave() ) ;
         m.open( null ) ;
         assertEquals( List.of(), m.getGroups() ) ;
         m.open( new Entry( dir.toFile(), State.READY, "T", t, null ) ) ;
         assertEquals( "Sea", m.getShownGroup() ) ;
+        assertTrue( m.isCollapsed( "Sky" ) && !m.isCollapsed( "Sea" ) ) ;
         assertEquals( List.of( 1, 2 ), m.getListed() ) ;
         m.stagesRemoved( Stages.remove( dir.toFile(), Set.of( "1.png" ), f -> true ).tutorial() ) ;
         assertEquals( List.of( 0, 1 ), m.getListed() ) ;
         assertEquals( 0, m.groupSize( "Sky" ) ) ;
         for( File f : dir.toFile().listFiles() ) assertTrue( f.delete() ) ;
         assertTrue( dir.toFile().delete() ) ;
+    }
+
+    @Test
+    public void stagesAreGoneThroughGroupByGroup() {
+        m.moveToGroup( List.of( 0, 2 ), "Sky" ) ;
+        assertEquals( List.of( "Sky", "" ), m.getSections() ) ;
+        assertEquals( List.of( 0, 2, 1 ), m.getOrder() ) ;
+        assertEquals( "in time, for the video", List.of( 1.0, 2.0, 3.0 ), m.getListedTimes() ) ;
+        m.next() ;
+        assertEquals( 2, m.getStage() ) ;
+        m.next() ;
+        assertEquals( 1, m.getStage() ) ;
+        assertFalse( m.canGoForward() ) ;
+        m.moveToGroup( List.of( 0, 2 ), null ) ;
+        m.moveToGroup( List.of( 2 ), "Sea" ) ;
+        assertEquals( "where they begin", List.of( "", "Sea", "Sky" ), m.getSections() ) ;
+        m.showGroup( "" ) ;
+        assertEquals( List.of( 0, 1 ), m.getOrder() ) ;
+    }
+
+    @Test
+    public void groupsCollapse() {
+        m.moveToGroup( List.of( 0 ), "Sky" ) ;
+        m.moveToGroup( List.of( 1 ), "Sea" ) ;
+        m.setCollapsed( "Sky", true ) ;
+        m.renameGroup( "Sky", "Clouds" ) ;
+        assertTrue( m.isCollapsed( "Clouds" ) ) ;
+        assertEquals( "still gone through", List.of( 0, 1, 2 ), m.getOrder() ) ;
+        m.setAllCollapsed( true ) ;
+        assertEquals( List.of( "", "Clouds", "Sea" ), m.getGroupsToSave().collapsed() ) ;
+        m.deleteGroup( "Clouds" ) ;
+        assertEquals( List.of( "", "Sea" ), m.getGroupsToSave().collapsed() ) ;
+        m.setAllCollapsed( false ) ;
+        assertEquals( List.of(), m.getGroupsToSave().collapsed() ) ;
     }
 }

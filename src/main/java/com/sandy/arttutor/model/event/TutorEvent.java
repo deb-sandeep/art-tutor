@@ -30,7 +30,7 @@ public sealed interface TutorEvent {
     /** A picture was put in the Paintings panel, taken out, shown or hidden there, or the stages were renumbered. */
     record PaintingsChanged() implements TutorEvent {}
 
-    /** Stages were put in other groups, a group was renamed or deleted, or another one is listed. */
+    /** Stages were put in other groups, a group was renamed, deleted, collapsed or expanded, or another one is listed. */
     record GroupsChanged() implements TutorEvent {}
 
     /** Playback started, stopped or changed speed. */

@@ -2,14 +2,20 @@ package com.sandy.arttutor.ui.display;
 
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
+import com.sandy.arttutor.ui.common.Icons ;
+import com.sandy.arttutor.ui.common.Icons.Glyph ;
 
+import javax.swing.BorderFactory ;
 import javax.swing.JButton ;
 import javax.swing.JComponent ;
 import javax.swing.JMenu ;
 import javax.swing.JMenuItem ;
 import javax.swing.JOptionPane ;
+import javax.swing.JPanel ;
 import javax.swing.JPopupMenu ;
 import javax.swing.JRadioButtonMenuItem ;
+import java.awt.BorderLayout ;
+import java.awt.FlowLayout ;
 import java.util.List ;
 
 /** The groups of stages: the button that says which is listed, and the menus to choose, fill, rename and delete them. */
@@ -18,6 +24,8 @@ final class GroupMenus {
     private final TutorModel model ;
     private final FilmStrip  strip ;
     private final JButton    button = new JButton() ;
+    private final JButton    collapse = Icons.iconOnly( new JButton(), Glyph.COLLAPSE_ALL ), expand = Icons.iconOnly( new JButton(), Glyph.EXPAND_ALL ) ;
+    private final JPanel     row = new JPanel( new BorderLayout() ) ;
 
     GroupMenus( TutorModel model, FilmStrip strip ) {
         this.model = model ;
@@ -26,6 +34,16 @@ final class GroupMenus {
         button.setToolTipText( "<html>Choose which group of stages to list, or rename and delete groups.<br>"
                                + "To make one, select stages with ⇧-click or ⌘-click, then right-click them.</html>" ) ;
         button.addActionListener( e -> menu().show( button, 0, button.getHeight() ) ) ;
+        collapse.setToolTipText( "Collapse all groups" ) ;
+        expand.setToolTipText( "Expand all groups" ) ;
+        collapse.addActionListener( e -> model.setAllCollapsed( true ) ) ;
+        expand.addActionListener( e -> model.setAllCollapsed( false ) ) ;
+        JPanel both = new JPanel( new FlowLayout( FlowLayout.RIGHT, 0, 0 ) ) ;
+        both.add( collapse ) ;
+        both.add( expand ) ;
+        row.setBorder( BorderFactory.createEmptyBorder( 2, 4, 2, 4 ) ) ;
+        row.add( button, BorderLayout.WEST ) ;
+        row.add( both, BorderLayout.EAST ) ;
         strip.setOnSelection( this::showText ) ;
         model.addListener( e -> {
             if( e instanceof TutorEvent.TutorialOpened || e instanceof TutorEvent.GroupsChanged || e instanceof TutorEvent.BookmarksChanged ) showText() ;
@@ -33,8 +51,9 @@ final class GroupMenus {
         showText() ;
     }
 
-    JComponent button() {
-        return button ;
+    /** What goes above the thumbnails. */
+    JComponent row() {
+        return row ;
     }
 
     private void showText() {
@@ -42,9 +61,14 @@ final class GroupMenus {
         String g = model.getShownGroup() ;
         button.setText( ( n > 1 ? n + " selected" : g == null ? "All stages" : title( g ) ) + "  ▾" ) ;
         button.setEnabled( model.getOpen() != null ) ;
+        boolean sections = model.isInSections() ;
+        collapse.setVisible( sections ) ;
+        expand.setVisible( sections ) ;
+        collapse.setEnabled( sections && model.getSections().stream().anyMatch( s -> !model.isCollapsed( s ) ) ) ;
+        expand.setEnabled( sections && model.getSections().stream().anyMatch( model::isCollapsed ) ) ;
     }
 
-    private static String title( String group ) {
+    static String title( String group ) {
         return group.isEmpty() ? "Not in a group" : group ;
     }
 
@@ -70,6 +94,30 @@ final class GroupMenus {
         }
         m.add( rename ) ;
         m.add( delete ) ;
+        return m ;
+    }
+
+    /** For a group's divider. */
+    JPopupMenu dividerMenu( String group ) {
+        JPopupMenu m = new JPopupMenu() ;
+        boolean closed = model.isCollapsed( group ) ;
+        if( !group.isEmpty() ) m.add( "Rename" ).addActionListener( e -> strip.editName( group ) ) ;
+        m.add( closed ? "Expand" : "Collapse" ).addActionListener( e -> model.setCollapsed( group, !closed ) ) ;
+        m.add( "Collapse all" ).addActionListener( e -> model.setAllCollapsed( true ) ) ;
+        m.add( "Expand all" ).addActionListener( e -> model.setAllCollapsed( false ) ) ;
+        m.addSeparator() ;
+        List<Integer> stages = model.stagesIn( group ) ;
+        JMenuItem only = m.add( "List only this group" ), all = m.add( "Select its stages" ) ;
+        only.setEnabled( !stages.isEmpty() ) ;
+        all.setEnabled( !stages.isEmpty() ) ;
+        only.addActionListener( e -> model.showGroup( group ) ) ;
+        all.addActionListener( e -> {
+            model.setCollapsed( group, false ) ;       // to see what is selected
+            strip.select( stages ) ;
+        } ) ;
+        if( group.isEmpty() ) return m ;
+        m.addSeparator() ;
+        m.add( "Delete group…" ).addActionListener( e -> delete( group ) ) ;
         return m ;
     }
 

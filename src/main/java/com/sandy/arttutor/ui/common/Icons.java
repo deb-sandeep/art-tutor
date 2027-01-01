@@ -32,7 +32,7 @@ public final class Icons {
         NEW_FILE, OPEN_FOLDER, SUN, MOON, CLOSE, RESET, GRID,
         CROP, CHECK, MINIMIZE, MAXIMIZE, RESTORE, SEARCH, LOCATE,
         PLAY, PAUSE, PREVIOUS, NEXT, FIRST, LAST, PREVIOUS_UP, NEXT_DOWN, FIRST_UP, LAST_DOWN, MINUS, PLUS, REFERENCE, SKETCH, FINAL, PICTURE_IN_PICTURE, ADD_PICTURE, WINDOWS,
-        BOOKMARK, BOOKMARKS_ONLY, HIDE, TRASH, TOOLBAR, FRAMES_PLACE, NEXT_FRAME, DUPLICATES,
+        BOOKMARK, BOOKMARKS_ONLY, HIDE, TRASH, TOOLBAR, FRAMES_PLACE, NEXT_FRAME, DUPLICATES, COLLAPSE_ALL, EXPAND_ALL,
         ZOOM_IN, ZOOM_OUT, PAN
     }
 
@@ -293,6 +293,16 @@ public final class Icons {
             case DUPLICATES:      // two alike, one behind the other
                 g.draw( new Rectangle2D.Double( 5, 5.5, 9, 8 ) ) ;
                 polyline( g, 11, 2.5, 2, 2.5, 2, 10.5 ) ;
+                break ;
+            case COLLAPSE_ALL:    // arrows towards a line
+                g.draw( new Line2D.Double( 2.5, 8, 13.5, 8 ) ) ;
+                polyline( g, 5, 2, 8, 5, 11, 2 ) ;
+                polyline( g, 5, 14, 8, 11, 11, 14 ) ;
+                break ;
+            case EXPAND_ALL:      // and away from it
+                g.draw( new Line2D.Double( 2.5, 8, 13.5, 8 ) ) ;
+                polyline( g, 5, 5, 8, 2, 11, 5 ) ;
+                polyline( g, 5, 11, 8, 14, 11, 11 ) ;
                 break ;
             case TOOLBAR:         // a window with a row of buttons
                 g.draw( new RoundRectangle2D.Double( 1.5, 2.5, 13, 11, 2, 2 ) ) ;

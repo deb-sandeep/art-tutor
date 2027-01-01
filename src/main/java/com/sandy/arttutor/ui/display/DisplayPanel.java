@@ -75,11 +75,8 @@ public class DisplayPanel extends SectionPanel {
         strip = new FilmStrip( model, () -> video().play(), () -> actions.get( Id.DELETE_STAGE ).actionPerformed( null ) ) ;
         GroupMenus groups = new GroupMenus( model, strip ) ;
         strip.setGroups( groups ) ;
-        JPanel groupRow = new JPanel( new BorderLayout() ) ;
-        groupRow.setBorder( BorderFactory.createEmptyBorder( 2, 4, 2, 4 ) ) ;
-        groupRow.add( groups.button(), BorderLayout.WEST ) ;
         list = new JPanel( new BorderLayout() ) ;
-        list.add( groupRow, BorderLayout.NORTH ) ;
+        list.add( groups.row(), BorderLayout.NORTH ) ;
         list.add( strip, BorderLayout.CENTER ) ;
 
         view = new ZoomView( store, this::lookChanged, this::setZone ) ;

@@ -1,5 +1,6 @@
 package com.sandy.arttutor.ui.display;
 
+import com.formdev.flatlaf.FlatClientProperties ;
 import com.sandy.arttutor.core.TimeCode ;
 import com.sandy.arttutor.core.Tutorial.Picture ;
 import com.sandy.arttutor.model.Painting ;
@@ -12,12 +13,15 @@ import com.sandy.arttutor.ui.common.Ribbon ;
 import com.sandy.arttutor.ui.common.Tag ;
 import com.sandy.arttutor.ui.theme.UiKeys ;
 
+import javax.swing.AbstractAction ;
 import javax.swing.DefaultListModel ;
 import javax.swing.JComponent ;
 import javax.swing.JList ;
 import javax.swing.JMenuItem ;
 import javax.swing.JPopupMenu ;
 import javax.swing.JScrollPane ;
+import javax.swing.JTextField ;
+import javax.swing.KeyStroke ;
 import javax.swing.ListCellRenderer ;
 import javax.swing.ListSelectionModel ;
 import javax.swing.ScrollPaneConstants ;
@@ -29,26 +33,33 @@ import java.awt.Dimension ;
 import java.awt.FontMetrics ;
 import java.awt.Graphics ;
 import java.awt.Graphics2D ;
+import java.awt.KeyboardFocusManager ;
 import java.awt.Point ;
 import java.awt.Rectangle ;
 import java.awt.RenderingHints ;
+import java.awt.event.ActionEvent ;
 import java.awt.event.ComponentAdapter ;
 import java.awt.event.ComponentEvent ;
+import java.awt.event.FocusAdapter ;
+import java.awt.event.FocusEvent ;
 import java.awt.event.MouseAdapter ;
 import java.awt.event.MouseEvent ;
 import java.awt.image.BufferedImage ;
+import java.util.ArrayList ;
 import java.util.Collections ;
 import java.util.LinkedHashSet ;
 import java.util.List ;
 import java.util.Set ;
 import java.util.stream.IntStream ;
+import java.util.stream.Stream ;
 
 /**
  * Every stage as a thumbnail with its time in the video, sliding to keep the
  * current one in the middle, in a column or a row. The thumbnails are as wide
  * as the column, or as high as the row allows. While the video is on, the last
  * stage it has reached is outlined. Several can be selected, with shift or
- * command held, to put them in a group.
+ * command held, to put them in a group. When all groups are listed, each
+ * comes under a divider with its name, which collapses and expands it.
  */
 public class FilmStrip extends JScrollPane {
 
@@ -68,8 +79,24 @@ public class FilmStrip extends JScrollPane {
     private Runnable onSelection = () -> {} ;
     private GroupMenus groups ;
 
-    private final DefaultListModel<Integer> stages = new DefaultListModel<>() ;       // those listed
-    private final JList<Integer>            list     = new JList<>( stages ) ;
+    /** A thumbnail, or a divider. @param stage -1 for a divider. @param group null for a thumbnail, empty for the stages in no group */
+    private record Item( int stage, String group ) {
+
+        static Item of( int stage ) {
+            return new Item( stage, null ) ;
+        }
+
+        boolean isDivider() {
+            return group != null ;
+        }
+    }
+
+    private static final int DIVIDER = 30, ARROW = 26 ;        // a divider's height in a column; the width of its arrow
+
+    private final DefaultListModel<Item> items = new DefaultListModel<>() ;
+    private final JList<Item>            list     = new JList<>( items ) ;
+    private boolean                      staying ;             // a divider was pressed: it stays where it is
+    private JTextField                   editor ;              // a group's name being changed; null while none is
     private final ImageStore                thumbs   = new ImageStore( 640, 250 ) ;
     private final TutorModel                model ;
 
@@ -89,12 +116,18 @@ public class FilmStrip extends JScrollPane {
                 if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 ) return ;
                 int i = list.locationToIndex( e.getPoint() ) ;
                 if( i < 0 || !list.getCellBounds( i, i ).contains( e.getPoint() ) ) return ;
-                if( e.isShiftDown() )     chooseTo( i, e.isMetaDown() ) ;
-                else if( e.isMetaDown() ) chooseAlso( stages.get( i ) ) ;
+                Item at = items.get( i ) ;
+                if( at.isDivider() ) {
+                    Rectangle b = list.getCellBounds( i, i ) ;
+                    if( e.getX() < b.x + ARROW )    toggle( at.group() ) ;
+                    else if( e.getClickCount() == 2 ) editName( at.group() ) ;
+                }
+                else if( e.isShiftDown() ) chooseTo( i, e.isMetaDown() ) ;
+                else if( e.isMetaDown() )  chooseAlso( at.stage() ) ;
                 else {
                     clearSelection() ;
-                    anchor = stages.get( i ) ;
-                    model.showStage( stages.get( i ) ) ;
+                    anchor = at.stage() ;
+                    model.showStage( at.stage() ) ;
                 }
                 mark() ;
             }
@@ -125,7 +158,8 @@ public class FilmStrip extends JScrollPane {
             }
             else if( e instanceof TutorEvent.BookmarksChanged || e instanceof TutorEvent.GroupsChanged ) {
                 fill() ;
-                select() ;
+                if( staying ) mark() ;
+                else          select() ;
             }
             else if( e instanceof TutorEvent.PaintingsChanged ) {
                 list.repaint() ;
@@ -151,7 +185,7 @@ public class FilmStrip extends JScrollPane {
         videoTime = t ;
         if( !findReached() ) return ;
         list.repaint() ;
-        int i = stages.indexOf( reached ) ;
+        int i = place( reached ) ;
         if( i >= 0 && !list.getVisibleRect().contains( list.getCellBounds( i, i ) ) ) centre( i ) ;
     }
 
@@ -163,13 +197,102 @@ public class FilmStrip extends JScrollPane {
     }
 
     private void fill() {
-        List<Integer> l = model.getListed() ;
-        if( !l.equals( Collections.list( stages.elements() ) ) ) {
-            stages.clear() ;
-            l.forEach( stages::addElement ) ;
+        List<Item> l = new ArrayList<>() ;
+        if( model.isInSections() ) {
+            for( String g : model.getSections() ) {
+                l.add( new Item( -1, g ) ) ;
+                if( !model.isCollapsed( g ) ) model.stagesIn( g ).forEach( i -> l.add( Item.of( i ) ) ) ;
+            }
+        }
+        else model.getListed().forEach( i -> l.add( Item.of( i ) ) ) ;
+        if( !l.equals( Collections.list( items.elements() ) ) ) {
+            stopEditing() ;
+            Point was = getViewport().getViewPosition() ;
+            items.clear() ;
+            items.addAll( l ) ;
+            if( staying ) {
+                validate() ;
+                getViewport().setViewPosition( new Point( Math.max( 0, Math.min( was.x, list.getWidth()  - getViewport().getWidth() ) ),
+                                                          Math.max( 0, Math.min( was.y, list.getHeight() - getViewport().getHeight() ) ) ) ) ;
+            }
         }
         findReached() ;
-        if( chosen.retainAll( l.stream().map( this::image ).toList() ) ) onSelection.run() ;
+        if( chosen.retainAll( seen().map( this::image ).toList() ) ) onSelection.run() ;       // never one that can't be seen
+        list.repaint() ;
+    }
+
+    /** The stages whose thumbnails are there. */
+    private Stream<Integer> seen() {
+        return Collections.list( items.elements() ).stream().filter( i -> !i.isDivider() ).map( Item::stage ) ;
+    }
+
+    /** Where a stage is in the list: its thumbnail, or the divider it is collapsed under; -1 for nowhere. */
+    private int place( int stage ) {
+        int i = items.indexOf( Item.of( stage ) ) ;
+        if( i >= 0 || stage < 0 || !model.isInSections() || !model.getListed().contains( stage ) ) return i ;
+        String g = model.groupOf( stage ) ;
+        return items.indexOf( new Item( -1, g == null ? "" : g ) ) ;
+    }
+
+    // ---------------- Dividers ----------------
+
+    private void toggle( String group ) {
+        staying = true ;
+        model.setCollapsed( group, !model.isCollapsed( group ) ) ;
+        staying = false ;
+    }
+
+    /** Lets the user type another name on the divider itself. */
+    void editName( String group ) {
+        stopEditing() ;
+        int i = items.indexOf( new Item( -1, group ) ) ;
+        if( i < 0 || group.isEmpty() ) return ;
+        list.ensureIndexIsVisible( i ) ;
+        Rectangle b = list.getCellBounds( i, i ) ;
+        Component before = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() ;
+        JTextField f = new JTextField( group ) ;
+        Runnable done = () -> {
+            stopEditing() ;
+            if( before != null ) before.requestFocusInWindow() ;      // the keys are the player's again
+        } ;
+        f.setBounds( b.x + ARROW, b.y + 2, b.width - ARROW - 4, DIVIDER - 4 ) ;
+        f.addActionListener( e -> {
+            String name = f.getText().strip() ;
+            if( name.equals( group ) || name.isEmpty() ) done.run() ;
+            else if( model.renameGroup( group, name ) )  done.run() ;
+            else {
+                f.putClientProperty( FlatClientProperties.OUTLINE, FlatClientProperties.OUTLINE_ERROR ) ;
+                f.setToolTipText( "There is already a group with this name" ) ;
+                f.selectAll() ;
+            }
+        } ) ;
+        f.getInputMap().put( KeyStroke.getKeyStroke( "ESCAPE" ), "cancel" ) ;
+        f.getActionMap().put( "cancel", new AbstractAction() {
+            @Override
+            public void actionPerformed( ActionEvent e ) {
+                done.run() ;
+            }
+        } ) ;
+        f.addFocusListener( new FocusAdapter() {
+            @Override
+            public void focusLost( FocusEvent e ) {
+                if( editor != f || e.isTemporary() ) return ;
+                stopEditing() ;                   // first, as renaming fills the list again
+                if( !f.getText().isBlank() ) model.renameGroup( group, f.getText() ) ;       // stays as it was if it can't be
+            }
+        } ) ;
+        editor = f ;
+        list.add( f ) ;
+        f.selectAll() ;
+        f.requestFocusInWindow() ;
+        list.repaint() ;
+    }
+
+    private void stopEditing() {
+        if( editor == null ) return ;
+        JTextField f = editor ;
+        editor = null ;
+        list.remove( f ) ;
         list.repaint() ;
     }
 
@@ -201,7 +324,12 @@ public class FilmStrip extends JScrollPane {
     }
 
     void selectAll() {
-        Collections.list( stages.elements() ).forEach( i -> chosen.add( image( i ) ) ) ;
+        select( seen().toList() ) ;
+    }
+
+    void select( List<Integer> stages ) {
+        chosen.clear() ;
+        stages.forEach( i -> chosen.add( image( i ) ) ) ;
         chosenChanged() ;
     }
 
@@ -212,18 +340,20 @@ public class FilmStrip extends JScrollPane {
 
     /** Selects all from the anchor to this place in the list. @param also true to keep what is selected */
     private void chooseTo( int i, boolean also ) {
-        int from = stages.indexOf( anchor ) ;
-        if( from < 0 ) from = stages.indexOf( model.getStage() ) ;
+        int from = items.indexOf( Item.of( anchor ) ) ;
+        if( from < 0 ) from = items.indexOf( Item.of( model.getStage() ) ) ;
         if( from < 0 ) from = i ;
-        anchor = stages.get( from ) ;
+        anchor = items.get( from ).stage() ;
         if( !also ) chosen.clear() ;
-        for( int k = Math.min( from, i ); k <= Math.max( from, i ); k++ ) chosen.add( image( stages.get( k ) ) ) ;
+        for( int k = Math.min( from, i ); k <= Math.max( from, i ); k++ ) {
+            if( !items.get( k ).isDivider() ) chosen.add( image( items.get( k ).stage() ) ) ;
+        }
         chosenChanged() ;
     }
 
     /** Selects a stage too, or no longer. The one on display is where selecting starts. */
     private void chooseAlso( int stage ) {
-        if( chosen.isEmpty() && model.getShown() == Shown.STAGE && stages.contains( model.getStage() ) ) chosen.add( image( model.getStage() ) ) ;
+        if( chosen.isEmpty() && model.getShown() == Shown.STAGE && items.contains( Item.of( model.getStage() ) ) ) chosen.add( image( model.getStage() ) ) ;
         if( !chosen.remove( image( stage ) ) ) chosen.add( image( stage ) ) ;
         anchor = stage ;
         chosenChanged() ;
@@ -236,7 +366,7 @@ public class FilmStrip extends JScrollPane {
     }
 
     private void mark() {
-        int i = stages.indexOf( model.getStage() ) ;
+        int i = place( model.getStage() ) ;
         if( model.getShown() == Shown.STAGE && i >= 0 ) list.setSelectedIndex( i ) ;
         else                                            list.clearSelection() ;
     }
@@ -253,9 +383,11 @@ public class FilmStrip extends JScrollPane {
             w = (int) Math.round( h * SHAPE ) ;
         }
         SwingUtilities.invokeLater( this::centre ) ;     // once the list has its new size
-        if( list.getFixedCellWidth() == w + PAD_X && list.getFixedCellHeight() == h + PAD_Y ) return ;
+        int high = upright ? -1 : h + PAD_Y ;            // in a column the dividers are lower than the thumbnails
+        if( list.getFixedCellWidth() == w + PAD_X && list.getFixedCellHeight() == high ) return ;
+        stopEditing() ;
         list.setFixedCellWidth( w + PAD_X ) ;
-        list.setFixedCellHeight( h + PAD_Y ) ;
+        list.setFixedCellHeight( high ) ;
         getVerticalScrollBar().setUnitIncrement( h / 3 ) ;
         getHorizontalScrollBar().setUnitIncrement( w / 3 ) ;
     }
@@ -271,7 +403,11 @@ public class FilmStrip extends JScrollPane {
                 video.setEnabled( model.videoFile().isPresent() ) ;
                 int i = list.locationToIndex( new Point( x, y ) ) ;
                 if( i < 0 || !list.getCellBounds( i, i ).contains( x, y ) ) return ;
-                at[0] = stages.get( i ) ;
+                if( items.get( i ).isDivider() ) {
+                    groups.dividerMenu( items.get( i ).group() ).show( c, x, y ) ;
+                    return ;
+                }
+                at[0] = items.get( i ).stage() ;
                 if( !chosen.contains( image( at[0] ) ) ) clearSelection() ;
                 added.forEach( this::remove ) ;
                 added.clear() ;
@@ -330,9 +466,9 @@ public class FilmStrip extends JScrollPane {
     }
 
     private void centre() {
-        int i = 0 ;
-        while( i + 1 < stages.size() && stages.get( i + 1 ) <= model.getStage() ) i++ ;
-        if( !stages.isEmpty() ) centre( i ) ;
+        int i = place( model.getStage() ) ;
+        if( i < 0 ) for( int k = 0; k < items.size(); k++ ) if( items.get( k ).stage() <= model.getStage() ) i = k ;       // the nearest before it
+        if( i >= 0 && !items.isEmpty() ) centre( i ) ;
     }
 
     private void centre( int i ) {
@@ -343,16 +479,54 @@ public class FilmStrip extends JScrollPane {
         list.scrollRectToVisible( r ) ;
     }
 
-    private final class Cell extends JComponent implements ListCellRenderer<Integer> {
+    private final class Cell extends JComponent implements ListCellRenderer<Item> {
+        private String  group ;                   // null for a thumbnail
         private int     stage ;
         private boolean selected ;
 
         @Override
-        public Component getListCellRendererComponent( JList<? extends Integer> l, Integer s, int index, boolean sel, boolean focus ) {
-            stage    = s ;
+        public Component getListCellRendererComponent( JList<? extends Item> l, Item s, int index, boolean sel, boolean focus ) {
+            stage    = s.stage() ;
+            group    = s.group() ;
+            setToolTipText( group == null ? null : group.isEmpty() ? "Click the arrow to collapse or expand"
+                                          : "Click the arrow to collapse or expand; double-click the name to change it" ) ;
             selected = sel ;
             setFont( l.getFont().deriveFont( l.getFont().getSize2D() - 1 ) ) ;
             return this ;
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension( w + PAD_X, group != null && upright ? DIVIDER : h + PAD_Y ) ;
+        }
+
+        /** The arrow, the group's name and how many there are. In a row it is a card as large as a thumbnail. */
+        private void paintDivider( Graphics2D g ) {
+            int wide = w + PAD_X, high = upright ? DIVIDER : h + PAD_Y ;
+            boolean closed = model.isCollapsed( group ) ;
+            String g0 = model.groupOf( reached ) ;
+            g.setRenderingHint( RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON ) ;
+            g.setColor( selected ? UiKeys.color( UiKeys.CHOSEN ) : UIManager.getColor( "Panel.background" ) ) ;      // chosen: the stage on display is in it
+            g.fillRoundRect( 2, 2, wide - 4, high - 4, 8, 8 ) ;
+            if( closed && reached >= 0 && group.equals( g0 == null ? "" : g0 ) ) {
+                g.setColor( UiKeys.color( UiKeys.REACHED ) ) ;
+                g.setStroke( new BasicStroke( 2 ) ) ;
+                g.drawRoundRect( 3, 3, wide - 7, high - 7, 8, 8 ) ;
+                g.setStroke( new BasicStroke( 1 ) ) ;
+            }
+            g.setColor( selected ? UiKeys.color( UiKeys.CHOSEN_TEXT ) : list.getForeground() ) ;
+            int x = 14, y = DIVIDER / 2 ;
+            if( closed ) g.fillPolygon( new int[]{ x - 3, x + 4, x - 3 }, new int[]{ y - 5, y, y + 5 }, 3 ) ;
+            else         g.fillPolygon( new int[]{ x - 5, x + 5, x }, new int[]{ y - 3, y - 3, y + 4 }, 3 ) ;
+            FontMetrics f = g.getFontMetrics() ;
+            String count = String.valueOf( model.stagesIn( group ).size() ) ;
+            int base = y + ( f.getAscent() - f.getDescent() ) / 2, end = wide - 10 - f.stringWidth( count ) ;
+            g.drawString( count, end, base ) ;
+            g.setFont( g.getFont().deriveFont( group.isEmpty() ? java.awt.Font.ITALIC : java.awt.Font.BOLD ) ) ;
+            f = g.getFontMetrics() ;
+            String s = GroupMenus.title( group ) ;
+            while( f.stringWidth( s ) > end - ARROW - 6 && s.length() > 2 ) s = s.substring( 0, s.length() - ( s.endsWith( "…" ) ? 2 : 1 ) ) + "…" ;
+            g.drawString( s, ARROW, base ) ;
         }
 
         @Override
@@ -360,6 +534,10 @@ public class FilmStrip extends JScrollPane {
             Graphics2D g = (Graphics2D) g0 ;
             g.setRenderingHint( RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON ) ;
             g.setRenderingHint( RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR ) ;
+            if( group != null ) {
+                paintDivider( g ) ;
+                return ;
+            }
             if( selected ) {
                 g.setColor( UiKeys.color( UiKeys.CHOSEN ) ) ;
                 g.fillRoundRect( 2, 2, w + PAD_X - 4, h + PAD_Y - 4, 8, 8 ) ;
@@ -399,11 +577,6 @@ public class FilmStrip extends JScrollPane {
             g.setColor( selected ? UiKeys.color( UiKeys.CHOSEN_TEXT ) : several ? UIManager.getColor( "List.selectionForeground" ) : list.getForeground() ) ;
             String s = t != null && t.problem() != null ? "missing" : TimeCode.label( picture.time() ) ;
             FontMetrics f = g.getFontMetrics() ;
-            String group = model.groupOf( stage ) ;
-            if( group != null && model.getShownGroup() == null ) {
-                s += " · " + group ;
-                while( f.stringWidth( s ) > w + PAD_X - 8 && s.length() > 8 ) s = s.substring( 0, s.length() - ( s.endsWith( "…" ) ? 2 : 1 ) ) + "…" ;
-            }
             g.setRenderingHint( RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON ) ;
             g.drawString( s, ( w + PAD_X - f.stringWidth( s ) ) / 2, h + 7 + f.getAscent() ) ;
         }

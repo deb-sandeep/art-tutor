@@ -53,6 +53,7 @@ public final class TutorModel {
     private int         cameFrom = -1 ;                                // the stage to go back to from a painting that is a stage too; -1 for none
     private final Set<String> groups = new LinkedHashSet<>() ;         // their names
     private final Map<String, String> groupOf = new HashMap<>() ;      // by image
+    private final Set<String> collapsed = new LinkedHashSet<>() ;      // groups, and empty for the stages in none
     private String      shownGroup ;                                   // empty for the stages in no group, null for all
     private boolean     pinShowing ;
     private boolean     playing ;
@@ -200,7 +201,7 @@ public final class TutorModel {
     public boolean canGoBack()    { return open != null && ( shown != Shown.STAGE || step( stage, -1 ) >= 0 ) ; }
     public boolean canGoForward() { return open != null && ( shown != Shown.STAGE || step( stage, 1 ) >= 0 ) ; }
 
-    /** The stages to go through, in order. */
+    /** The stages listed, by their time in the video. */
     public List<Integer> getListed() {
         Listing l = getListing() ;
         String g = getShownGroup() ;
@@ -213,6 +214,14 @@ public final class TutorModel {
         return getListed().stream().map( i -> getStages().get( i ).time() ).toList() ;
     }
 
+    /** The stages to go through, as they are seen: group by group when all groups are listed. */
+    public List<Integer> getOrder() {
+        if( !isInSections() ) return getListed() ;
+        List<Integer> l = new ArrayList<>() ;
+        getSections().forEach( g -> l.addAll( stagesIn( g ) ) ) ;
+        return l ;
+    }
+
     private void move( int by ) {
         int i = shown == Shown.STAGE ? step( stage, by ) : stage ;
         if( i >= 0 ) showStage( i ) ;
@@ -220,12 +229,15 @@ public final class TutorModel {
     }
 
     private void toEnd( int way ) {
-        List<Integer> l = getListed() ;
+        List<Integer> l = getOrder() ;
         if( !l.isEmpty() ) showStage( l.get( way < 0 ? 0 : l.size() - 1 ) ) ;
     }
 
-    /** The nearest listed stage before or after this one; -1 for none. */
+    /** The listed stage before or after this one, or the nearest in time if this isn't listed itself; -1 for none. */
     private int step( int from, int by ) {
+        List<Integer> order = getOrder() ;
+        int at = order.indexOf( from ) ;
+        if( at >= 0 ) return at + by >= 0 && at + by < order.size() ? order.get( at + by ) : -1 ;
         int best = -1 ;
         for( int i : getListed() ) {
             if( by > 0 && i > from )  return i ;
@@ -358,6 +370,46 @@ public final class TutorModel {
         return group.isEmpty() ? g == null : group.equals( g ) ;
     }
 
+    /** Whether all stages are listed under their groups' names. */
+    public boolean isInSections() {
+        return shownGroup == null && !groups.isEmpty() ;
+    }
+
+    /** The groups in order, with an empty name among them for the stages in none, if there are any listed. */
+    public List<String> getSections() {
+        List<String> l = new ArrayList<>( getGroups() ) ;
+        List<Integer> loose = stagesIn( "" ) ;
+        if( loose.isEmpty() ) return l ;
+        int at = 0 ;
+        while( at < l.size() && firstOf( l.get( at ) ) < firstOf( "" ) ) at++ ;
+        l.add( at, "" ) ;
+        return l ;
+    }
+
+    private int firstOf( String group ) {
+        return IntStream.range( 0, getStages().size() ).filter( i -> isIn( i, group ) ).findFirst().orElse( Integer.MAX_VALUE ) ;
+    }
+
+    /** The listed stages in a group. @param group empty for no group */
+    public List<Integer> stagesIn( String group ) {
+        return getListed().stream().filter( i -> isIn( i, group ) ).toList() ;
+    }
+
+    public boolean isCollapsed( String group ) {
+        return collapsed.contains( group ) ;
+    }
+
+    /** Hides a group's stages under its name, or shows them. They are still gone through. */
+    public void setCollapsed( String group, boolean b ) {
+        if( b ? collapsed.add( group ) : collapsed.remove( group ) ) fireGroups() ;
+    }
+
+    public void setAllCollapsed( boolean b ) {
+        collapsed.clear() ;
+        if( b ) collapsed.addAll( getSections() ) ;
+        fireGroups() ;
+    }
+
     /** The only group listed; empty for the stages in no group, null for all stages. */
     public String getShownGroup() {
         return shownGroup ;
@@ -395,6 +447,7 @@ public final class TutorModel {
         groups.add( name ) ;
         groupOf.replaceAll( ( image, g ) -> g.equals( from ) ? name : g ) ;
         if( from.equals( shownGroup ) ) shownGroup = name ;
+        if( collapsed.remove( from ) ) collapsed.add( name ) ;
         fireGroups() ;
         return true ;
     }
@@ -403,6 +456,7 @@ public final class TutorModel {
     public void deleteGroup( String group ) {
         if( !groups.remove( group ) ) return ;
         groupOf.values().removeIf( group::equals ) ;
+        collapsed.remove( group ) ;
         fireGroups() ;
     }
 
@@ -412,13 +466,14 @@ public final class TutorModel {
 
     /** As they are saved. */
     public GroupsFile.Groups getGroupsToSave() {
-        return new GroupsFile.Groups( shownGroup, getGroups().stream().map( g -> new GroupsFile.Group( g,
+        return new GroupsFile.Groups( shownGroup, collapsed.stream().sorted().toList(), getGroups().stream().map( g -> new GroupsFile.Group( g,
                 getStages().stream().map( Picture::image ).filter( i -> g.equals( groupOf.get( i ) ) ).toList() ) ).toList() ) ;
     }
 
     private void readGroups() {
         groups.clear() ;
         groupOf.clear() ;
+        collapsed.clear() ;
         shownGroup = null ;
         if( open == null ) return ;
         try {
@@ -427,6 +482,7 @@ public final class TutorModel {
                 groups.add( g.name() ) ;
                 for( String i : g.stages() ) groupOf.put( i, g.name() ) ;
             }
+            r.collapsed().stream().filter( g -> g.isEmpty() || groups.contains( g ) ).forEach( collapsed::add ) ;
             shownGroup = r.shown() ;
             checkShownGroup() ;
         }
