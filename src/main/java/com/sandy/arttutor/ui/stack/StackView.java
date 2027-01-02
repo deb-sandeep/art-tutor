@@ -430,11 +430,14 @@ public final class StackView extends JComponent {
         altered() ;
     }
 
-    /** All of the stack in the middle; its turn stays. */
+    /** All of the stack in the middle, turned as it was at first; or from the front, if that is how it is seen. */
     public void resetView() {
+        boolean front = isFront() ;
         zoom = 1 ;
         panX = panY = 0 ;
-        altered() ;
+        sideYaw   = SIDE_YAW ;
+        sidePitch = SIDE_PITCH ;
+        setFront( front ) ;
     }
 
     public double getZoomLevel() {
@@ -442,7 +445,8 @@ public final class StackView extends JComponent {
     }
 
     public boolean isMovedAway() {
-        return zoom != 1 || panX != 0 || panY != 0 ;
+        return zoom != 1 || panX != 0 || panY != 0 || Math.abs( sideYaw - SIDE_YAW ) + Math.abs( sidePitch - SIDE_PITCH ) > 1e-3
+               || !isFront() && !turning && Math.abs( yaw - SIDE_YAW ) + Math.abs( pitch - SIDE_PITCH ) > 1e-3 ;
     }
 
     String lookText() {

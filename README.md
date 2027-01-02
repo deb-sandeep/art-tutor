@@ -42,7 +42,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
   thumbnails, which grow with their list. The last button under the thumbnails puts
   them on the right, bottom, left or top.
 - **Layer stack**: L, or the button with three layers, shows the paint added at each stage as panes of glass standing one behind
-  the other over the sketch. Drag to turn the stack (⇧-drag to move it, pinch or ⌘-scroll to zoom); from the front the panes lie
+  the other over the sketch. Drag to turn the stack (⇧-drag to move it, pinch or ⌘-scroll to zoom; "Reset view" puts it back at its first angle, place and size); from the front the panes lie
   on each other and give the painting. You stand on one pane, and those above it are off: scroll, step, play, or drag the orange
   marker in the strip underneath to walk through the deck. The grey marker takes off panes at the bottom. "Above" hides, outlines or
   lifts apart the panes over you. Panes are one per stage or one per group; right-click one to open it into its stages, join it

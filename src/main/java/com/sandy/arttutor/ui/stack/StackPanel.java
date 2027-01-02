@@ -46,7 +46,7 @@ public final class StackPanel {
                                 ghost  = toggle( "Over what was there", "Under a single pane, faintly show the painting it was added to" ),
                                 sketch = toggle( "Sketch", "The paper at the bottom shows the first stage, or is white" ) ;
     private final JButton       off = Icons.iconOnly( new JButton(), Glyph.MINUS ), on = Icons.iconOnly( new JButton(), Glyph.PLUS ),
-                                all = new JButton( "All panes" ) ;
+                                all = new JButton( "All panes" ), reset = new JButton( "Reset view" ) ;
     private final JComboBox<Panes> kind  = new JComboBox<>() ;
     private final JComboBox<Above> above = new JComboBox<>( Above.values() ) ;
     private final JSlider       spread = new JSlider( 30, 500 ) ;
@@ -80,6 +80,9 @@ public final class StackPanel {
         all.setFocusable( false ) ;
         all.setToolTipText( "Put back the panes that were taken off at the bottom or hidden" ) ;
         all.addActionListener( e -> view.showAll() ) ;
+        reset.setFocusable( false ) ;
+        reset.setToolTipText( "Put the stack back in the middle, at its first angle and size (0). The panes stay as they are." ) ;
+        reset.addActionListener( e -> view.resetView() ) ;
         kind.setFocusable( false ) ;
         kind.setToolTipText( "How the stages are put on panes. Right-click a pane to open it into its stages, or to join it with the one below." ) ;
         kind.addActionListener( e -> {
@@ -98,7 +101,7 @@ public final class StackPanel {
         } ) ;
 
         JPanel row = new JPanel( new Wrapping() ) ;
-        for( Component c : new Component[]{ off, on, front, only, ghost, sketch, named( "Panes:", kind ), named( "Above:", above ), named( "Apart:", spread ), all } ) row.add( c ) ;
+        for( Component c : new Component[]{ off, on, front, reset, only, ghost, sketch, named( "Panes:", kind ), named( "Above:", above ), named( "Apart:", spread ), all } ) row.add( c ) ;
         controls.setBorder( BorderFactory.createEmptyBorder( 4, 4, 2, 4 ) ) ;
         controls.addComponentListener( new java.awt.event.ComponentAdapter() {
             @Override
@@ -183,6 +186,7 @@ public final class StackPanel {
         sketch.setSelected( view.isSketch() ) ;
         sketch.setEnabled( !view.isOnly() ) ;
         all.setEnabled( !view.isWhole() ) ;
+        reset.setEnabled( view.isMovedAway() ) ;
         off.setEnabled( view.canWalk( -1 ) ) ;
         on.setEnabled( view.canWalk( 1 ) ) ;
         showing = false ;
