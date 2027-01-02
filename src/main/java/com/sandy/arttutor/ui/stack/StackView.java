@@ -109,6 +109,7 @@ public final class StackView extends JComponent {
     private double        cost = 0.7 ;                           // nanoseconds for a dot of a pane, fast
     private Camera        camera ;
     private List<Seen>    seen = List.of() ;
+    private final AxisControl axes ;
     private final Timer   settle = new Timer( 140, e -> settled() ), step = new Timer( 16, e -> animate() ) ;
     private long          last ;
 
@@ -189,6 +190,8 @@ public final class StackView extends JComponent {
         addMouseListener( m ) ;
         addMouseMotionListener( m ) ;
         addMouseWheelListener( m ) ;
+        axes = new AxisControl( this ) ;
+        add( axes ) ;
     }
 
     // ---------------- The deck ----------------
@@ -408,6 +411,26 @@ public final class StackView extends JComponent {
         }
         moving() ;
         altered() ;
+    }
+
+    double getYaw()   { return yaw ; }
+    double getPitch() { return pitch ; }
+
+    /** Turns by this much from where it is. */
+    void orbit( double byYaw, double byPitch ) {
+        turning = false ;
+        turn( yaw + byYaw, pitch + byPitch ) ;
+    }
+
+    /** Turns until an axis points to the eye, or nearly: panes seen exactly from the edge would show nothing. */
+    void lookFrom( AxisControl.Axis a ) {
+        if( a == AxisControl.Axis.FRONT ) {
+            setFront( true ) ;
+            return ;
+        }
+        sideYaw   = a == AxisControl.Axis.RIGHT ? -MAX_YAW : a == AxisControl.Axis.LEFT ? MAX_YAW : 0 ;
+        sidePitch = a == AxisControl.Axis.TOP ? -MAX_PITCH : a == AxisControl.Axis.BOTTOM ? MAX_PITCH : 0 ;
+        setFront( false ) ;
     }
 
     /** Turns to the front, or back to how it was seen from the side. */
@@ -798,6 +821,8 @@ public final class StackView extends JComponent {
     public void setBounds( int x, int y, int w, int h ) {
         if( w != getWidth() || h != getHeight() ) dirty = true ;
         super.setBounds( x, y, w, h ) ;
+        axes.setLocation( w - AxisControl.SIZE - 10, h - AxisControl.SIZE - 10 ) ;
+        axes.setVisible( w > 3 * AxisControl.SIZE && h > 2 * AxisControl.SIZE ) ;       // or it is in the way
     }
 
     /** What the user stands on, for the panel's title. */

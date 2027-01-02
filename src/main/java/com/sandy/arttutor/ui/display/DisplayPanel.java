@@ -272,6 +272,7 @@ public class DisplayPanel extends SectionPanel {
     void pinch( double factor, Point at ) {
         if( at == null ) return ;
         java.awt.Component c = SwingUtilities.getDeepestComponentAt( this, at.x, at.y ) ;
+        if( c != null && c.getParent() instanceof StackView s ) c = s ;          // over its axes
         if( c instanceof ZoomView v )       v.zoomBy( factor, SwingUtilities.convertPoint( this, at, v ) ) ;
         else if( c instanceof StackView v ) v.zoomBy( factor, SwingUtilities.convertPoint( this, at, v ) ) ;
     }

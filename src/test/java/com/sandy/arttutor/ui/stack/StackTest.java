@@ -104,6 +104,25 @@ public class StackTest {
     }
 
     @Test
+    public void theAxesPointWhereTheStackDoes() {
+        for( double[] t : new double[][]{ { 0, 0 }, { 0.7, 0.2 }, { -1.2, -0.9 }, { 1.3, 1 } } ) {
+            Camera c = new Camera( 1000, 600, t[0], t[1], 1e7, 1, 0, 0, 0 ) ;        // from afar, without perspective
+            double[] o = Camera.apply( c.toScreen( 0 ), 500, 300 ), x = Camera.apply( c.toScreen( 0 ), 600, 300 ),
+                     y = Camera.apply( c.toScreen( 0 ), 500, 200 ), z = Camera.apply( c.toScreen( 100 ), 500, 300 ) ;
+            for( AxisControl.End e : AxisControl.ends( t[0], t[1] ) ) {
+                double[] p = switch( e.axis() ) { case RIGHT -> x ; case TOP -> y ; case FRONT -> z ; default -> null ; } ;
+                if( p == null ) continue ;
+                assertEquals( e.axis() + " x", ( p[0] - o[0] ) / 100, e.x(), 1e-3 ) ;
+                assertEquals( e.axis() + " y", ( p[1] - o[1] ) / 100, e.y(), 1e-3 ) ;
+            }
+        }
+        List<AxisControl.End> l = AxisControl.ends( Math.toRadians( -80 ), 0 ) ;
+        assertEquals( AxisControl.Axis.RIGHT, l.get( l.size() - 1 ).axis() ) ;
+        l = AxisControl.ends( 0, Math.toRadians( -65 ) ) ;
+        assertEquals( AxisControl.Axis.TOP, l.get( l.size() - 1 ).axis() ) ;
+    }
+
+    @Test
     public void nothingIsDrawnBesideASheet() {
         int[] paper = new int[1200], out = new int[100 * 60] ;
         Renderer.draw( List.of( new Layer( Sheet.paper( paper, 40, 30 ), 20, 1, 0 ) ), new Camera( 40, 30, 1.2, 0.5, 120, 1, 50, 30, 0 ), 0xABCDEF, 1, true, out, 100, 60 ) ;
