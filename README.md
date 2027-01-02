@@ -26,6 +26,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
 | Home, End | First / last stage |
 | [ ] | Faster / slower (5 s to 0.25 s per picture); also ↑ ↓ when the frames are at the top or bottom |
 | O, F | Show the original / final painting; again to go back to the stage |
+| L | Layer stack on / off. In it: , and . take a pane off or put one on, T turns to the front and back, S shows only this pane, H hides it |
 | G | Grid on / off; its colour and number of squares are in the display's header |
 | B | Bookmark the current stage, or remove its bookmark |
 | Delete | Delete the current stage, after asking |
@@ -40,6 +41,13 @@ and run its `arttutor` script. `mvn test` runs the tests.
   restore, and hide. Drag the dividers to resize, including the one beside the
   thumbnails, which grow with their list. The last button under the thumbnails puts
   them on the right, bottom, left or top.
+- **Layer stack**: L, or the button with three layers, shows the paint added at each stage as panes of glass standing one behind
+  the other over the sketch. Drag to turn the stack (⇧-drag to move it, pinch or ⌘-scroll to zoom); from the front the panes lie
+  on each other and give the painting. You stand on one pane, and those above it are off: scroll, step, play, or drag the orange
+  marker in the strip underneath to walk through the deck. The grey marker takes off panes at the bottom. "Above" hides, outlines or
+  lifts apart the panes over you. Panes are one per stage or one per group; right-click one to open it into its stages, join it
+  with the one below, hide it or see it alone. The panes are worked out the first time and kept in the tutorial's `panes` folder,
+  which "Free up space…" can remove.
 - **Small picture windows**: right-click any picture, or press the button with a
   plus, to open it in a small window over the display. Open as many as you like;
   each has its own picture, place and zoom. Drag a window to move it, or its edges

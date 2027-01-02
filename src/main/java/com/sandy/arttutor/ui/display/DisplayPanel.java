@@ -15,6 +15,8 @@ import com.sandy.arttutor.ui.common.Pinch ;
 import com.sandy.arttutor.ui.common.Prefs ;
 import com.sandy.arttutor.ui.common.SectionPanel ;
 import com.sandy.arttutor.ui.common.UserSplit ;
+import com.sandy.arttutor.ui.stack.StackPanel ;
+import com.sandy.arttutor.ui.stack.StackView ;
 import com.sandy.arttutor.ui.theme.UiKeys ;
 
 import javax.swing.AbstractAction ;
@@ -44,7 +46,7 @@ public class DisplayPanel extends SectionPanel {
 
     private final Preferences prefs = Preferences.userNodeForPackage( DisplayPanel.class ) ;
     private static final String PREF_WIDTH = "filmStripWidth", PREF_HEIGHT = "filmStripHeight", PREF_FRAMES = "framesPlace",
-            PREF_LOOK = "look", PREF_PAN = "pan", PREF_TOOLBAR = "toolbar", PREF_ZONES = "zones" ;
+            PREF_LOOK = "look", PREF_PAN = "pan", PREF_TOOLBAR = "toolbar", PREF_ZONES = "zones", PREF_STACK = "stack" ;
     private static final int    MARGIN = 12 ;
 
     private final PipDeck      pips ;
@@ -64,6 +66,8 @@ public class DisplayPanel extends SectionPanel {
     private GridOptions        grid ;
 
     private final VideoDeck    video ;
+    private final StackPanel   stack ;
+    private boolean            stacked ;             // the layer stack is asked for
     private final JPanel       list ;                // the thumbnails, under the button for their groups
     private final JPanel       easel, toolbar, stageBar, controls, frames, videoRow = new JPanel( new BorderLayout() ) ;
 
@@ -93,6 +97,8 @@ public class DisplayPanel extends SectionPanel {
 
         video = new VideoDeck( model, store, prefs, view::getZone, this::lookChanged, this::arrangeVideo, strip::setVideoTime ) ;
 
+        stack   = new StackPanel( model, prefs, this::stackChanged ) ;
+        stacked = prefs.getBoolean( PREF_STACK, false ) ;
         easel = new JPanel( null ) {
             @Override
             public boolean isOptimizedDrawingEnabled() {
@@ -102,6 +108,7 @@ public class DisplayPanel extends SectionPanel {
             @Override
             public void doLayout() {
                 view.setBounds( MARGIN, MARGIN, Math.max( 0, getWidth() - 2 * MARGIN ), Math.max( 0, getHeight() - 2 * MARGIN ) ) ;
+                stack.view().setBounds( 0, 0, getWidth(), getHeight() ) ;
                 if( video.screen().getParent() == this ) video.screen().setBounds( view.getBounds() ) ;
                 PictureInPicture small = video.small() ;
                 small.setBounds( small.getPlace().in( getWidth(), getHeight(), small.aspect() ) ) ;
@@ -117,6 +124,7 @@ public class DisplayPanel extends SectionPanel {
         easel.setMinimumSize( new Dimension( 200, 120 ) ) ;
         easel.add( video.small() ) ;              // first, so on top
         easel.add( view ) ;
+        easel.add( stack.view() ) ;
         easel.add( video.screen() ) ;             // only one of the two is visible
         java.awt.event.MouseAdapter focus = new java.awt.event.MouseAdapter() {
             @Override
@@ -128,6 +136,7 @@ public class DisplayPanel extends SectionPanel {
                             () -> video.isIn( VideoPlace.SMALL ) ? video.small().getPlace() : null ) ;
         easel.addMouseListener( focus ) ;
         view.addMouseListener( focus ) ;
+        stack.view().addMouseListener( focus ) ;
         video.screen().addMouseListener( focus ) ;
         video.small().addMouseListener( focus ) ;
         video.screen().setComponentPopupMenu( videoMenu() ) ;
@@ -171,7 +180,10 @@ public class DisplayPanel extends SectionPanel {
         addHeaderControl( Icons.iconOnly( new JToggleButton( actions.get( Id.TOOLBAR ) ), Glyph.TOOLBAR ) ) ;
         body.add( toolbar, BorderLayout.NORTH ) ;
         body.add( split, BorderLayout.CENTER ) ;
-        body.add( videoRow, BorderLayout.SOUTH ) ;
+        JPanel under = new JPanel( new BorderLayout() ) ;
+        under.add( stack.controls(), BorderLayout.NORTH ) ;
+        under.add( videoRow, BorderLayout.SOUTH ) ;
+        body.add( under, BorderLayout.SOUTH ) ;
         setBody( body ) ;
         setMinimumSize( new Dimension( 420, 300 ) ) ;
 
@@ -197,6 +209,7 @@ public class DisplayPanel extends SectionPanel {
                 if( beforeEscape.getAsBoolean() )            return ;
                 else if( pips.stopChoosing() )                    return ;
                 else if( video.stopChoosing() )              return ;
+                else if( isStackOn() && stack.stop() )      return ;
                 else if( view.isSelecting() )                view.setSelecting( false ) ;
                 else if( !video.isIn( VideoPlace.WINDOW ) ) video.close() ;
                 showTitle() ;
@@ -235,6 +248,7 @@ public class DisplayPanel extends SectionPanel {
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.PAN ) ), Glyph.PAN ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.FOCUS_ZONE ) ), Glyph.CROP ) ) ;
         t.add( Box.createHorizontalStrut( 14 ) ) ;
+        t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.STACK ) ), Glyph.LAYERS ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.PIP ) ), Glyph.PICTURE_IN_PICTURE ) ) ;
         t.add( button( actions, Id.PIN_DISPLAYED, Glyph.ADD_PICTURE ) ) ;
         t.add( Icons.iconOnly( new JToggleButton( actions.get( Id.GRID ) ), Glyph.GRID ) ) ;
@@ -256,14 +270,51 @@ public class DisplayPanel extends SectionPanel {
 
     /** Zooms the picture at this point of the panel, the small window's or the large one. */
     void pinch( double factor, Point at ) {
-        if( at != null && SwingUtilities.getDeepestComponentAt( this, at.x, at.y ) instanceof ZoomView v ) {
-            v.zoomBy( factor, SwingUtilities.convertPoint( this, at, v ) ) ;
-        }
+        if( at == null ) return ;
+        java.awt.Component c = SwingUtilities.getDeepestComponentAt( this, at.x, at.y ) ;
+        if( c instanceof ZoomView v )       v.zoomBy( factor, SwingUtilities.convertPoint( this, at, v ) ) ;
+        else if( c instanceof StackView v ) v.zoomBy( factor, SwingUtilities.convertPoint( this, at, v ) ) ;
     }
 
-    public void zoom( int steps )  { onShow().zoom( steps ) ; }
-    public void resetView()        { onShow().setLook( ZoomView.Look.WHOLE ) ; }
+    public void zoom( int steps ) {
+        if( isStackOn() ) stack.view().zoom( steps ) ;
+        else              onShow().zoom( steps ) ;
+    }
 
+    public void resetView() {
+        if( isStackOn() ) stack.view().resetView() ;
+        else              onShow().setLook( ZoomView.Look.WHOLE ) ;
+    }
+
+    // ---------------- The layer stack ----------------
+
+    /** In place of the stages' pictures; the original and final painting are still shown flat, and the video plays instead of it. */
+    private boolean isStackOn() {
+        return stacked && model.getOpen() != null && model.getStages().size() > 1 && model.getShown() == Shown.STAGE && !video.isIn( VideoPlace.DISPLAY ) ;
+    }
+
+    public void toggleStack() {
+        stacked = !stacked ;
+        prefs.putBoolean( PREF_STACK, stacked ) ;
+        Prefs.flush( prefs ) ;
+        if( stacked && model.getShown() != Shown.STAGE ) model.showStage( model.getStage() ) ;
+        arrangeStack() ;
+    }
+
+    private void arrangeStack() {
+        boolean on = isStackOn() ;
+        if( on ) view.setSelecting( false ) ;
+        stack.setVisible( on ) ;
+        view.setVisible( !on && !video.isIn( VideoPlace.DISPLAY ) ) ;
+        actions.get( Id.STACK ).putValue( javax.swing.Action.SELECTED_KEY, stacked ) ;
+        stackChanged() ;
+    }
+
+    private void stackChanged() {
+        if( frames == null || toolbar == null ) return ;          // still being made
+        showTitle() ;
+        lookChanged() ;
+    }
     public void toggleToolbar() {
         toolbar.setVisible( !toolbar.isVisible() ) ;
         actions.get( Id.TOOLBAR ).putValue( javax.swing.Action.SELECTED_KEY, toolbar.isVisible() ) ;
@@ -287,9 +338,9 @@ public class DisplayPanel extends SectionPanel {
     public void closeVideo()                 { video.close() ; }
     public void placeVideo( VideoPlace p )   { video.moveTo( p ) ; }
 
-    /** A plain key pressed in the main window. @return true if it was for the video, which has them while it is in the display */
-    public boolean videoKey( int code ) {
-        return video.isIn( VideoPlace.DISPLAY ) && video.key( code ) ;
+    /** A plain key pressed in the main window. @return true if it was for the video or the layer stack, which have them while they are in the display */
+    public boolean ownKey( int code ) {
+        return video.isIn( VideoPlace.DISPLAY ) ? video.key( code ) : isStackOn() && stack.key( code ) ;
     }
 
     /** For a right-click on the video, wherever it is. */
@@ -311,7 +362,7 @@ public class DisplayPanel extends SectionPanel {
         boolean here = video.isIn( VideoPlace.DISPLAY ) ;
         if( here ) view.setSelecting( false ) ;
         if( !video.isIn( VideoPlace.WINDOW ) && video.screen().getParent() != easel ) easel.add( video.screen() ) ;
-        view.setVisible( !here ) ;
+        arrangeStack() ;
         stageBar.setVisible( !here ) ;            // the keys are the video's then
         videoRow.removeAll() ;
         if( here || video.isIn( VideoPlace.SMALL ) ) videoRow.add( video.bar() ) ;
@@ -331,7 +382,7 @@ public class DisplayPanel extends SectionPanel {
 
     /** Starts drawing a focus zone; or, if there is one or it is being drawn, goes back to the whole picture. */
     public void toggleZone() {
-        if( video.isIn( VideoPlace.DISPLAY ) ) return ;
+        if( video.isIn( VideoPlace.DISPLAY ) || isStackOn() ) return ;
         if( view.isSelecting() )                     view.setSelecting( false ) ;
         else if( !view.getZone().equals( Zone.ALL ) ) setZone( Zone.ALL ) ;
         else                                          view.setSelecting( model.getOpen() != null ) ;
@@ -359,6 +410,14 @@ public class DisplayPanel extends SectionPanel {
     }
 
     private void lookChanged() {
+        if( isStackOn() ) {
+            StackView s = stack.view() ;
+            zoom.setText( Math.round( s.getZoomLevel() * 100 ) + "%" ) ;
+            actions.get( Id.ZOOM_IN )   .setEnabled( s.getZoomLevel() < StackView.MAX_ZOOM ) ;
+            actions.get( Id.ZOOM_OUT )  .setEnabled( s.getZoomLevel() > StackView.MIN_ZOOM ) ;
+            actions.get( Id.RESET_VIEW ).setEnabled( s.isMovedAway() ) ;
+            return ;
+        }
         ZoomView.Look l = onShow().getLook() ;
         zoom.setText( Math.round( l.zoom() * 100 ) + "%" ) ;
         actions.get( Id.ZOOM_IN )   .setEnabled( l.zoom() < ZoomView.MAX ) ;
@@ -467,10 +526,12 @@ public class DisplayPanel extends SectionPanel {
     private void showPicture() {
         if( model.getOpen() == null ) {
             setSubtitle( "" ) ;
+            arrangeStack() ;
             view.setMessage( "Choose a tutorial on the left, or make a new one" ) ;
             return ;
         }
         view.setFile( model.displayedFile().orElse( null ) ) ;
+        if( stack.view().isVisible() != isStackOn() ) arrangeStack() ;
         showMark() ;
         showTitle() ;
         model.getListed().stream().filter( i -> i > model.getStage() ).limit( AHEAD )
@@ -483,6 +544,10 @@ public class DisplayPanel extends SectionPanel {
 
     private void showTitle() {
         if( model.getOpen() == null || video.isIn( VideoPlace.DISPLAY ) ) return ;
+        if( isStackOn() ) {
+            setSubtitle( stack.view().title() ) ;
+            return ;
+        }
         int i = model.getStage(), n = model.getStages().size() ;
         String t = ( model.getShown() == Shown.STAGE
                      ? "Stage " + ( i + 1 ) + " of " + n + " · " + TimeCode.label( model.getStages().get( i ).time() ) + " in the video"

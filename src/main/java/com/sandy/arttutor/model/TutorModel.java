@@ -210,6 +210,12 @@ public final class TutorModel {
                 .filter( i -> l == Listing.ALL || isBookmarked( i ) == ( l == Listing.ONLY_BOOKMARKS ) ).boxed().toList() ;
     }
 
+    /** Whether a stage is listed as far as bookmarks go, whatever its group. */
+    public boolean isListedByBookmark( int i ) {
+        Listing l = getListing() ;
+        return l == Listing.ALL || isBookmarked( i ) == ( l == Listing.ONLY_BOOKMARKS ) ;
+    }
+
     /** The listed stages' times in the video. */
     public List<Double> getListedTimes() {
         return getListed().stream().map( i -> getStages().get( i ).time() ).toList() ;

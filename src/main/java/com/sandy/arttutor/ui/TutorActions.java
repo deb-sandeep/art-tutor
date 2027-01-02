@@ -33,7 +33,7 @@ public final class TutorActions {
 
     public enum Id {
         NEW_TUTORIAL, OPEN_WORKSPACE, OPEN_TUTORIAL, REFRESH, REVEAL, FREE_SPACE, EXIT,
-        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, TOOLBAR, FRAMES_RIGHT, FRAMES_BOTTOM, FRAMES_LEFT, FRAMES_TOP, GRID, PIP, PIN_DISPLAYED,
+        THEME_LIGHT, THEME_DARK, LIBRARY, PAINTINGS, DISPLAY, MAXIMIZE_DISPLAY, SHOW_ALL, TOOLBAR, FRAMES_RIGHT, FRAMES_BOTTOM, FRAMES_LEFT, FRAMES_TOP, GRID, STACK, PIP, PIN_DISPLAYED,
         ZOOM_IN, ZOOM_OUT, RESET_VIEW, PAN, FOCUS_ZONE,
         PLAY, FIRST, PREVIOUS, NEXT, LAST, SLOWER, FASTER, BOOKMARK, BOOKMARKS_ONLY, BOOKMARKS_HIDDEN, FIND_DUPLICATES, DELETE_BOOKMARKED, DELETE_STAGE, SHOW_ORIGINAL, SHOW_FINAL, PLAY_VIDEO, VIDEO_DISPLAY, VIDEO_SMALL, VIDEO_WINDOW,
         ABOUT
@@ -54,6 +54,7 @@ public final class TutorActions {
         void deleteStages( List<Integer> stages ) ;
         void findDuplicates() ;
         void toggleGrid() ;
+        void toggleStack() ;
         void zoom( int steps ) ;
         void resetView() ;
         void togglePan() ;
@@ -98,6 +99,7 @@ public final class TutorActions {
         define( Id.FRAMES_TOP,       "Frames at the top",    null, () -> host.placeFrames( FramesPlace.TOP ),    "In a row" ) ;
         define( Id.GRID,             "Grid",             null, host::toggleGrid, "Show or hide the grid (G)" ) ;
 
+        define( Id.STACK,            "Layer stack",      null, host::toggleStack, "See the paint added at each stage as panes of glass, one behind the other (L)" ) ;
         define( Id.ZOOM_IN,          "Zoom in",          key( KeyEvent.VK_EQUALS, MENU ), () -> host.zoom( 1 ),  "Also +, or scroll with ⌘ held" ) ;
         define( Id.ZOOM_OUT,         "Zoom out",         key( KeyEvent.VK_MINUS, MENU ),  () -> host.zoom( -1 ), "Also −, or scroll with ⌘ held" ) ;
         define( Id.RESET_VIEW,       "Reset view",       key( KeyEvent.VK_0, MENU ),      host::resetView,        "Show the whole picture again (0)" ) ;
@@ -186,6 +188,7 @@ public final class TutorActions {
         get( Id.REVEAL )  .setEnabled( open ) ;
         get( Id.FREE_SPACE )  .setEnabled( open ) ;
         get( Id.PIN_DISPLAYED ).setEnabled( open ) ;
+        get( Id.STACK ).setEnabled( model.getStages().size() > 1 ) ;
         get( Id.PIP ).setEnabled( open ) ;
         boolean video = model.videoFile().isPresent() ;
         for( Id id : new Id[]{ Id.PLAY_VIDEO, Id.VIDEO_DISPLAY, Id.VIDEO_SMALL, Id.VIDEO_WINDOW } ) get( id ).setEnabled( video ) ;

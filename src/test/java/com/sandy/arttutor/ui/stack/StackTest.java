@@ -1,0 +1,105 @@
+package com.sandy.arttutor.ui.stack;
+
+import com.sandy.arttutor.image.GlassPane ;
+import com.sandy.arttutor.ui.stack.Deck.Pane ;
+import com.sandy.arttutor.ui.stack.Renderer.Layer ;
+import org.junit.Test ;
+
+import java.util.Arrays ;
+import java.util.List ;
+
+import static org.junit.Assert.* ;
+
+public class StackTest {
+
+    private static final List<Integer> SIX = List.of( 0, 1, 2, 3, 4, 5 ) ;
+
+    private static String group( int i ) {
+        return i == 0 ? "sketch" : i < 3 ? "sky" : i == 3 ? "sea" : "sky" ;
+    }
+
+    private static String text( Deck d ) {
+        StringBuilder s = new StringBuilder() ;
+        for( Pane p : d.getPanes() ) s.append( p.from() ).append( '-' ).append( p.to() ).append( ' ' ) ;
+        return s.toString().strip() ;
+    }
+
+    @Test
+    public void panesAreOpenedAndJoined() {
+        Deck d = new Deck( SIX, StackTest::group ) ;
+        assertEquals( "0-1 1-2 2-3 3-4 4-5", text( d ) ) ;
+        d.byGroup() ;
+        assertEquals( "a group come back to is another pane", "0-2 2-3 3-5", text( d ) ) ;
+        assertEquals( List.of( 1, 2 ), d.steps( d.getPanes().get( 0 ) ) ) ;
+        assertFalse( "there is only the paper below", d.canJoin( d.getPanes().get( 0 ) ) ) ;
+        d.open( d.getPanes().get( 2 ) ) ;
+        assertEquals( "0-2 2-3 3-4 4-5", text( d ) ) ;
+        d.join( d.getPanes().get( 1 ) ) ;
+        assertEquals( "0-3 3-4 4-5", text( d ) ) ;
+        Deck e = new Deck( SIX, StackTest::group ) ;
+        e.setEnds( d.getEnds() ) ;
+        assertEquals( text( d ), text( e ) ) ;
+        e.setEnds( List.of( 0, 2, 9 ) ) ;
+        assertEquals( "0-2 2-5", text( e ) ) ;
+    }
+
+    @Test
+    public void findsThePaneAStageIsOn() {
+        Deck d = new Deck( SIX, StackTest::group ).byGroup() ;
+        assertEquals( List.of( -1, 0, 0, 1, 2, 2 ), SIX.stream().map( d::at ).toList() ) ;
+        Deck few = new Deck( List.of( 0, 2, 5 ), StackTest::group ) ;
+        assertEquals( "0-2 2-5", text( few ) ) ;
+        assertEquals( 1, few.at( 3 ) ) ;
+        assertEquals( -1, new Deck( List.of(), StackTest::group ).at( 3 ) ) ;
+    }
+
+    @Test
+    public void pointsOnTheScreenAreFoundOnThePane() {
+        Camera c = new Camera( 1000, 600, 0.7, -0.3, 3000, 0.8, 400, 300, 100 ) ;
+        double[] m = c.toScreen( 350 ), p = Camera.apply( m, 123, 456 ), q = c.dotAt( 350, p[0], p[1] ) ;
+        assertEquals( 123, q[0], 1e-6 ) ;
+        assertEquals( 456, q[1], 1e-6 ) ;
+        double[] f = new Camera( 1000, 600, 0, 0, 3000, 1, 500, 300, 0 ).corners( 0 ) ;
+        assertArrayEquals( new double[]{ 0, 0, 1000, 0, 1000, 600, 0, 600 }, f, 1e-6 ) ;
+    }
+
+    /** A pane that halves the red of the left half, and has white at the right edge. */
+    private static Sheet glass() {
+        int w = 40, h = 30 ;
+        int[] a = new int[w * h], b = new int[w * h] ;
+        Arrays.fill( a, 0x808080 ) ;
+        Arrays.fill( b, 0x808080 ) ;
+        for( int y = 0; y < h; y++ ) for( int x = 0; x < w; x++ ) {
+            if( x < 12 )  b[y * w + x] = 0x408080 ;
+            if( x >= 32 ) b[y * w + x] = 0xF0F0F0 ;
+        }
+        return Sheet.glass( GlassPane.between( a, b, w, h ) ) ;
+    }
+
+    @Test
+    public void lightComesThroughThePanes() {
+        int[] paper = new int[1200], out = new int[1200] ;
+        Arrays.fill( paper, 0xC8C8C8 ) ;
+        List<Layer> l = List.of( new Layer( Sheet.paper( paper, 40, 30 ), 0, 1, 0 ), new Layer( glass(), 0, 1, 0 ) ) ;
+        Camera front = new Camera( 40, 30, 0, 0, 120, 1, 20, 15, 0 ) ;
+        for( boolean fine : new boolean[]{ true, false } ) {
+            Renderer.draw( l, front, 0, 1, fine, out, 40, 30 ) ;
+            int left = out[15 * 40 + 4], middle = out[15 * 40 + 20], right = out[15 * 40 + 37] ;
+            assertEquals( 100, left >> 16 & 255, 5 ) ;
+            assertEquals( 200, left & 255, 3 ) ;
+            assertEquals( 0xC8C8C8, middle ) ;
+            assertEquals( 240, right & 255, 6 ) ;
+        }
+        Renderer.draw( List.of( l.get( 0 ), new Layer( glass(), 0, 0, 0 ) ), front, 0, 1, true, out, 40, 30 ) ;
+        assertEquals( "one that isn't there", 0xC8C8C8, out[15 * 40 + 4] ) ;
+    }
+
+    @Test
+    public void nothingIsDrawnBesideASheet() {
+        int[] paper = new int[1200], out = new int[100 * 60] ;
+        Renderer.draw( List.of( new Layer( Sheet.paper( paper, 40, 30 ), 20, 1, 0 ) ), new Camera( 40, 30, 1.2, 0.5, 120, 1, 50, 30, 0 ), 0xABCDEF, 1, true, out, 100, 60 ) ;
+        long dark = Arrays.stream( out ).filter( c -> c == 0 ).count() ;
+        assertEquals( 0xABCDEF, out[0] ) ;
+        assertTrue( "narrower as it is turned: " + dark, dark > 200 && dark < 1000 ) ;
+    }
+}

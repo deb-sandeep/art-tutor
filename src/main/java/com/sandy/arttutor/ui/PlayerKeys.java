@@ -27,7 +27,7 @@ final class PlayerKeys {
             entry( KeyEvent.VK_MINUS, Id.ZOOM_OUT ), entry( KeyEvent.VK_SUBTRACT, Id.ZOOM_OUT ), entry( KeyEvent.VK_0, Id.RESET_VIEW ),
             entry( KeyEvent.VK_Z, Id.FOCUS_ZONE ), entry( KeyEvent.VK_B, Id.BOOKMARK ),
             entry( KeyEvent.VK_DELETE, Id.DELETE_STAGE ), entry( KeyEvent.VK_BACK_SPACE, Id.DELETE_STAGE ),
-            entry( KeyEvent.VK_V, Id.PLAY_VIDEO ),
+            entry( KeyEvent.VK_V, Id.PLAY_VIDEO ), entry( KeyEvent.VK_L, Id.STACK ),
             entry( KeyEvent.VK_OPEN_BRACKET, Id.FASTER ), entry( KeyEvent.VK_CLOSE_BRACKET, Id.SLOWER ) ) ;
 
     /** While the frames are in a column, these step through them instead. */

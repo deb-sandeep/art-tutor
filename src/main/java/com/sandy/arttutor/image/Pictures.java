@@ -53,7 +53,7 @@ public final class Pictures {
     }
 
     /** Scaled to exactly this size, as {@link #toWidth} does it. */
-    static BufferedImage toSize( BufferedImage i, int w, int h ) {
+    public static BufferedImage toSize( BufferedImage i, int w, int h ) {
         i = toWidth( rgb( i ), w ) ;
         return i.getWidth() == w && i.getHeight() == h ? i : draw( i, w, h ) ;
     }
