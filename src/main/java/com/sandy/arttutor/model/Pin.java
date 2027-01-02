@@ -15,8 +15,11 @@ public record Pin( Shown what, int stage ) {
 
     public static final Pin FINAL = new Pin( Shown.FINAL, 0 ) ;
 
-    /** The painting as it is at the stage the user is at, whichever that is. */
-    public static final Pin SO_FAR = new Pin( Shown.STAGE, -1 ) ;
+    /**
+     * Follows the user from stage to stage, and shows what the display doesn't: beside the layer stack the
+     * whole painting so far, and beside the flat picture of a stage the paint that was added at it.
+     */
+    public static final Pin FOLLOWING = new Pin( Shown.STAGE, -1 ) ;
 
     /** As saved in the preferences: "FINAL:0". */
     public String toText() {

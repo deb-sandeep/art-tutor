@@ -55,7 +55,6 @@ public final class TutorActions {
         void findDuplicates() ;
         void toggleGrid() ;
         void toggleStack() ;
-        void togglePip() ;
         void zoom( int steps ) ;
         void resetView() ;
         void togglePan() ;
@@ -107,7 +106,7 @@ public final class TutorActions {
         define( Id.PAN,              "Pan",              null, host::togglePan, "When zoomed in, drag or scroll to move the picture. Turn off to hold it still." ) ;
         define( Id.FOCUS_ZONE,       "Focus zone",       null, host::toggleZone,
                 "Drag over a part of the picture to see only that part of every picture; again for the whole (Z)" ) ;
-        define( Id.PIP,              "Picture in picture", null, host::togglePip,
+        define( Id.PIP,              "Picture in picture", null, () -> model.setPinShowing( !model.isPinShowing() ),
                 "Show or hide the small windows with pictures to compare with (P)" ) ;
         define( Id.PIN_DISPLAYED,    "Open this picture in a small window", null, () -> model.pin( new Pin( model.getShown(),
                 model.getShown() == Shown.STAGE ? model.getStage() : 0 ) ), "Another small window, with the picture on display" ) ;

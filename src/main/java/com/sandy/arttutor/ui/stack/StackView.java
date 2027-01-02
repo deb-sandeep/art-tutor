@@ -868,13 +868,7 @@ public final class StackView extends JComponent {
             Sheet before = store.get( new Key( null, file( panes.get( standing() - 1 ).from() ) ) ) ;
             if( before != null ) {
                 if( faintOf != before ) {
-                    int[] d = before.dots[0], o = new int[d.length] ;
-                    for( int i = 0; i < d.length; i++ ) {
-                        int grey = ( ( d[i] >> 16 & 255 ) * 3 + ( d[i] >> 8 & 255 ) * 6 + ( d[i] & 255 ) ) / 10 ;
-                        int v = 178 + grey * 70 / 255 ;
-                        o[i] = v << 16 | v << 8 | v ;
-                    }
-                    faint   = Sheet.paper( o, before.w[0], before.h[0] ) ;
+                    faint   = Sheet.faint( before ) ;
                     faintOf = before ;
                 }
                 return faint ;

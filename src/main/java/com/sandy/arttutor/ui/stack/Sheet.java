@@ -35,6 +35,17 @@ final class Sheet {
         return new Sheet( true, null, w, h, dots, null ) ;
     }
 
+    /** A pale grey copy of some paper, to tell where on the painting something is. */
+    static Sheet faint( Sheet s ) {
+        int[] d = s.dots[0], o = new int[d.length] ;
+        for( int i = 0; i < d.length; i++ ) {
+            int grey = ( ( d[i] >> 16 & 255 ) * 3 + ( d[i] >> 8 & 255 ) * 6 + ( d[i] & 255 ) ) / 10 ;
+            int v = 178 + grey * 70 / 255 ;
+            o[i] = v << 16 | v << 8 | v ;
+        }
+        return paper( o, s.w[0], s.h[0] ) ;
+    }
+
     static boolean isClear( int dot ) {
         return dot == CLEAR ;
     }

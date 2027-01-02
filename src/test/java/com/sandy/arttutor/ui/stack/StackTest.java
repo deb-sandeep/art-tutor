@@ -122,6 +122,21 @@ public class StackTest {
         assertEquals( AxisControl.Axis.TOP, l.get( l.size() - 1 ).axis() ) ;
     }
 
+    @Test
+    public void paintAddedIsSeenByItself() {
+        int w = 60, h = 40 ;
+        int[] before = new int[w * h], after = new int[w * h] ;
+        Arrays.fill( before, 0xC0C0C0 ) ;
+        for( int i = 0; i < after.length; i++ ) after[i] = i % w < 20 ? 0x3050A0 : 0xC0C0C0 ;
+        com.sandy.arttutor.image.GlassPane p = com.sandy.arttutor.image.GlassPane.between( before, after, w, h ) ;
+        java.awt.image.BufferedImage white = AddedPaint.picture( Sheet.paper( before, w, h ), p, false ), over = AddedPaint.picture( Sheet.paper( before, w, h ), p, true ) ;
+        assertEquals( "untouched", 0xFFFFFFFF, white.getRGB( 45, 20 ) ) ;
+        int blue = white.getRGB( 8, 20 ), grey = over.getRGB( 45, 20 ) ;
+        assertTrue( "blue paint", ( blue & 255 ) > ( blue >> 16 & 255 ) + 80 ) ;
+        assertTrue( "grey where nothing was added", ( grey & 255 ) == ( grey >> 16 & 255 ) && ( grey & 255 ) < 255 ) ;
+        assertEquals( "no paint at all", 0xFFFFFFFF, AddedPaint.picture( Sheet.paper( before, w, h ), null, false ).getRGB( 8, 20 ) ) ;
+    }
+
     private static String places( int standing, boolean sections, int most, Integer... hidden ) {
         return places( standing, sections, most, false, hidden ) ;
     }

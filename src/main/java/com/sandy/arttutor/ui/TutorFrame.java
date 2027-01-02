@@ -277,7 +277,6 @@ public class TutorFrame extends JFrame implements TutorActions.Host {
     @Override public void zoom( int steps )          { display.zoom( steps ) ; }
     @Override public void resetView()                { display.resetView() ; }
     @Override public void toggleStack()              { display.toggleStack() ; }
-    @Override public void togglePip()                { display.togglePip() ; }
     @Override public void toggleZone()               { display.toggleZone() ; }
     @Override public void toggleVideo()              { display.toggleVideo() ; }
     @Override public void placeVideo( VideoPlace p ) { display.placeVideo( p ) ; }

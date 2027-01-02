@@ -19,7 +19,7 @@ public final class Extras {
     public enum Kind {
         ARCHIVE( "archive", "Archive", "Old files put aside when the tutorial was made" ),
         FULL_FRAMES( "frames-original", "Uncropped frames", "Whole video frames, which show the artist's palette" ),
-        PANES( "panes", "Glass panes", "Made for the layer stack; they are made again when you open it" ),
+        PANES( "panes", "Glass panes", "Made for the layer stack and to show the paint added; they are made again when needed" ),
         VIDEO( "source", "Video", "Needed only to take other frames later; it would have to be downloaded again" ) ;
 
         private final String folder, title, about ;

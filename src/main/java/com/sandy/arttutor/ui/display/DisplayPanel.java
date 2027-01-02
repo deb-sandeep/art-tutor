@@ -1,6 +1,7 @@
 package com.sandy.arttutor.ui.display;
 
 import com.sandy.arttutor.core.TimeCode ;
+import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.Shown ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
@@ -93,6 +94,8 @@ public class DisplayPanel extends SectionPanel {
         keep.add( actions.get( Id.PIN_DISPLAYED ) ) ;
         keep.add( actions.get( Id.PLAY_VIDEO ) ) ;
         keep.add( Finder.LABEL ).addActionListener( e -> model.displayedFile().ifPresent( f -> Finder.show( this, java.util.List.of( f ) ) ) ) ;
+        keep.addSeparator() ;
+        keep.add( "Open the paint added at this stage in a small window" ).addActionListener( e -> model.pin( Pin.FOLLOWING ) ) ;
         view.setComponentPopupMenu( keep ) ;
 
         video = new VideoDeck( model, store, prefs, view::getZone, this::lookChanged, this::arrangeVideo, strip::setVideoTime ) ;
@@ -301,12 +304,6 @@ public class DisplayPanel extends SectionPanel {
         if( stacked && model.getShown() != Shown.STAGE ) model.showStage( model.getStage() ) ;
         pips.stackChanged() ;
         arrangeStack() ;
-    }
-
-    /** Shows or hides the small windows. If all there are belong to the layer stack, and that is off, another is opened. */
-    public void togglePip() {
-        if( model.isPinShowing() && !model.getPins().isEmpty() && !pips.isAnyVisible() ) model.pin( model.usualPin() ) ;
-        else model.setPinShowing( !model.isPinShowing() ) ;
     }
 
     private void arrangeStack() {

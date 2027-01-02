@@ -53,7 +53,10 @@ and run its `arttutor` script. `mvn test` runs the tests.
   the latest panes standing apart, with all before them merged into one; when fewer than that are still to come, they join it one by one, until all are one. The panes are worked out the first time and kept in the tutorial's `panes` folder,
   which "Free up space…" can remove. To see the painting from the front as well, right-click the stack and open the front view in a
   small window, or press the button with three layers in a small window you have. It shows the real picture of the stage you are at,
-  moves on with you, and is there only while the layer stack is on.
+  and moves on with you.
+- **Paint added**: with the layer stack off, the same window shows the reverse: only the paint added at the stage on display, over a
+  faint grey copy of what was there before. Right-click a stage on display and open it in a small window, or press the button with
+  three layers in a small window you have; right-click that window to have the paint on white instead.
 - **Small picture windows**: right-click any picture, or press the button with a
   plus, to open it in a small window over the display. Open as many as you like;
   each has its own picture, place and zoom. Drag a window to move it, or its edges

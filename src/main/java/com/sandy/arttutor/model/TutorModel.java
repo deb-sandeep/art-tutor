@@ -255,7 +255,7 @@ public final class TutorModel {
         stage = Math.min( left.size() - 1, at ) ;
         for( Integer id : List.copyOf( pins.keySet() ) ) {
             Pin p = pins.get( id ) ;
-            if( p.what() != Shown.STAGE || p.equals( Pin.SO_FAR ) ) continue ;
+            if( p.what() != Shown.STAGE || p.equals( Pin.FOLLOWING ) ) continue ;
             int i = left.indexOf( old.get( p.stage() ).image() ) ;
             if( i < 0 ) pins.remove( id ) ;
             else        pins.put( id, new Pin( Shown.STAGE, i ) ) ;
@@ -703,18 +703,13 @@ public final class TutorModel {
     }
 
     private void needPin() {
-        if( pins.isEmpty() && open != null ) pins.put( nextPin++, usualPin() ) ;
-    }
-
-    /** What a small window shows to begin with: the final painting, or the last stage if there is none. */
-    public Pin usualPin() {
-        return has( Pin.FINAL ) ? Pin.FINAL : new Pin( Shown.STAGE, lastStage() ) ;
+        if( pins.isEmpty() && open != null ) pins.put( nextPin++, has( Pin.FINAL ) ? Pin.FINAL : new Pin( Shown.STAGE, lastStage() ) ) ;
     }
 
     /** A pin's picture file; empty if there is none. */
     public Optional<File> file( Pin p ) {
         if( !has( p ) ) return Optional.empty() ;
-        return Optional.of( open.file( p.what() == Shown.STAGE ? getStages().get( p.equals( Pin.SO_FAR ) ? stage : p.stage() ) : picture( p.what() ).get() ) ) ;
+        return Optional.of( open.file( p.what() == Shown.STAGE ? getStages().get( p.equals( Pin.FOLLOWING ) ? stage : p.stage() ) : picture( p.what() ).get() ) ) ;
     }
 
     private boolean has( Pin p ) {

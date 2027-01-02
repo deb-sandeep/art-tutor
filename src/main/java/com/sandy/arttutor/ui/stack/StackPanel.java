@@ -305,7 +305,7 @@ public final class StackPanel {
                 add( view.isFront() ? "Turn to the side" : "Turn to the front" ).addActionListener( e -> view.setFront( !view.isFront() ) ) ;
                 add( "Reset view" ).addActionListener( e -> view.resetView() ) ;
                 addSeparator() ;
-                add( "Open the front view in a small window" ).addActionListener( e -> model.pin( Pin.SO_FAR ) ) ;
+                add( "Open the front view in a small window" ).addActionListener( e -> model.pin( Pin.FOLLOWING ) ) ;
                 super.show( c, x, y ) ;
             }
         } ;
