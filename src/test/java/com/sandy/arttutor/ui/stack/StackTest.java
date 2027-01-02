@@ -123,9 +123,13 @@ public class StackTest {
     }
 
     private static String places( int standing, boolean sections, int most, Integer... hidden ) {
+        return places( standing, sections, most, false, hidden ) ;
+    }
+
+    private static String places( int standing, boolean sections, int most, boolean growing, Integer... hidden ) {
         List<String> groups = Arrays.asList( "sky", "sky", "sky", "sea", "sea", null, null, "sky" ) ;
         StringBuilder s = new StringBuilder() ;
-        for( int p : Merging.places( groups, i -> !Arrays.asList( hidden ).contains( i ), standing, sections, most ) ) s.append( p < 0 ? "-" : p ) ;
+        for( int p : Merging.places( groups, i -> !Arrays.asList( hidden ).contains( i ), standing, sections, most, growing ) ) s.append( p < 0 ? "-" : p ) ;
         return s.toString() ;
     }
 
@@ -135,11 +139,15 @@ public class StackTest {
         assertEquals( "on its last pane the section is still open", "01234567", places( 3, true, 0 ) ) ;
         assertEquals( "past it", "00012345", places( 4, true, 0 ) ) ;
         assertEquals( "without a group they stay, and a group come back to is another", "00011234", places( 8, true, 0 ) ) ;
-        assertEquals( "three apart and one behind them", "00000123", places( 8, false, 3 ) ) ;
+        assertEquals( "three apart and one behind them", "00123456", places( 5, false, 3 ) ) ;
         assertEquals( "01234567", places( 4, false, 3 ) ) ;
-        assertEquals( "00123456", places( 5, false, 3 ) ) ;
-        assertEquals( "a merged section counts as one", "00000123", places( 8, true, 3 ) ) ;
-        assertEquals( "00000123", places( 7, true, 2 ) ) ;
+        assertEquals( "two to come, two apart", "00001234", places( 6, false, 3 ) ) ;
+        assertEquals( "00000012", places( 7, false, 3 ) ) ;
+        assertEquals( "all one at the end", "00000000", places( 8, false, 3 ) ) ;
+        assertEquals( "but not before the last is all there", "00000001", places( 8, false, 3, true ) ) ;
+        assertEquals( "a hidden one isn't to come", "0000000-", places( 7, false, 3, 7 ) ) ;
+        assertEquals( "a merged section counts as one", "00000123", places( 6, true, 1 ) ) ;
+        assertEquals( "00000000", places( 8, true, 3 ) ) ;
         assertEquals( "one that is hidden", "0-012345", places( 4, true, 0, 1 ) ) ;
     }
 

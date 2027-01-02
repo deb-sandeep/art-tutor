@@ -27,7 +27,7 @@ class BarView extends ZoomView {
     /** A button in the bar. @param on whether it can be pressed now */
     record Tool( Glyph glyph, String label, BooleanSupplier on, Runnable press ) {}
 
-    private final List<Tool> own ;
+    private List<Tool> own ;
     private final Tool area  = new Tool( Glyph.CROP,     "Zoom to an area: drag a box over it", () -> true, () -> setSelecting( !isSelecting() ) ),
                        out   = new Tool( Glyph.ZOOM_OUT, "Zoom out",   () -> getLook().zoom() > 1,   () -> zoom( -1 ) ),
                        in    = new Tool( Glyph.ZOOM_IN,  "Zoom in",    () -> getLook().zoom() < MAX, () -> zoom( 1 ) ),
@@ -61,6 +61,12 @@ class BarView extends ZoomView {
     @Override
     protected int markTop() {
         return hovered ? BAR : 0 ;
+    }
+
+    /** Changes the buttons of its own. */
+    void setTools( List<Tool> l ) {
+        own = l ;
+        repaint() ;
     }
 
     /** Names what it shows, in the bar. */

@@ -31,6 +31,7 @@ import java.util.ArrayList ;
 import java.util.LinkedHashMap ;
 import java.util.List ;
 import java.util.Map ;
+import java.util.function.BooleanSupplier ;
 import java.util.function.Consumer ;
 import java.util.function.Supplier ;
 import java.util.prefs.Preferences ;
@@ -57,6 +58,7 @@ class PipDeck {
     private final Overlay         grid ;
     private final MouseListener   focus ;
     private final Supplier<Place> video ;
+    private final BooleanSupplier stacked ;
     private final Map<Integer, PictureInPicture> windows = new LinkedHashMap<>() ;
     private List<Kept> kept = List.of() ;         // to give back to the next windows made
     private boolean    busy ;                     // making windows: nothing to save yet
@@ -67,9 +69,10 @@ class PipDeck {
      * @param grid  drawn over each picture
      * @param focus put on each window
      * @param video gives the place of the video's small window, to keep clear of; null if it isn't there
+     * @param stacked whether the display is in its layer stack mode, which the painting so far is for
      */
     PipDeck( TutorModel model, ImageStore store, Preferences prefs, JPanel easel, Supplier<Zone> zone, Overlay grid,
-             MouseListener focus, Supplier<Place> video ) {
+             MouseListener focus, Supplier<Place> video, BooleanSupplier stacked ) {
         this.model = model ;
         this.store = store ;
         this.prefs = prefs ;
@@ -78,9 +81,11 @@ class PipDeck {
         this.grid  = grid ;
         this.focus = focus ;
         this.video = video ;
+        this.stacked = stacked ;
         model.addListener( e -> {
             if( e instanceof TutorEvent.TutorialOpened o ) kept = o.entry() == null ? List.of() : parse( prefs.node( PREF_WINDOWS ).get( key(), "" ) ) ;
             else if( e instanceof TutorEvent.PinsChanged p ) follow( p.showing() ) ;
+            else if( e instanceof TutorEvent.PictureChanged ) showSoFar() ;
             else if( e instanceof TutorEvent.BookmarksChanged ) showMarks() ;
         } ) ;
     }
@@ -102,7 +107,7 @@ class PipDeck {
             }
             w.setLabel( title( p.getValue() ) ) ;
             w.setFile( model.file( p.getValue() ).orElse( null ) ) ;
-            w.setVisible( showing ) ;
+            w.setVisible( showing && isWanted( p.getValue() ) ) ;
             i++ ;
         }
         kept = List.of() ;
@@ -113,20 +118,49 @@ class PipDeck {
         save() ;
     }
 
+    /** The painting so far is what the display itself shows, once that isn't a stack any more. */
+    private boolean isWanted( Pin p ) {
+        return stacked.getAsBoolean() || !p.equals( Pin.SO_FAR ) ;
+    }
+
+    /** For when the layer stack is turned on or off. */
+    void stackChanged() {
+        Map<Integer, Pin> pins = model.getPins() ;
+        windows.forEach( ( id, w ) -> {
+            w.setTools( tools( id, w ) ) ;
+            w.setVisible( model.isPinShowing() && isWanted( pins.get( id ) ) ) ;
+        } ) ;
+    }
+
+    /** @return true if at least one can be seen */
+    boolean isAnyVisible() {
+        return windows.values().stream().anyMatch( Component::isVisible ) ;
+    }
+
+    /** Moves the windows with the painting so far on to the stage the user is at now. */
+    private void showSoFar() {
+        if( model.getOpen() == null ) return ;
+        model.getPins().forEach( ( id, p ) -> {
+            PictureInPicture w = windows.get( id ) ;
+            if( w == null || !p.equals( Pin.SO_FAR ) ) return ;
+            w.setLabel( title( p ) ) ;
+            w.setFile( model.file( p ).orElse( null ) ) ;
+        } ) ;
+        showMarks() ;
+    }
+
     private void showMarks() {
         Map<Integer, Pin> pins = model.getPins() ;
         windows.forEach( ( id, w ) -> {
             Pin p = pins.get( id ) ;
-            w.setMarked( p != null && p.what() == Shown.STAGE && model.isBookmarked( p.stage() ) ) ;
+            w.setMarked( p != null && p.what() == Shown.STAGE && model.isBookmarked( p.equals( Pin.SO_FAR ) ? model.getStage() : p.stage() ) ) ;
         } ) ;
     }
 
     private PictureInPicture make( int id, Kept k ) {
         PictureInPicture[] w = { null } ;
-        w[0] = new PictureInPicture( store, k.place(), () -> moved( w[0] ), this::save, () -> model.unpin( id ), List.of(
-                new Tool( Glyph.REFERENCE, "Show the original",       () -> model.picture( Shown.REFERENCE ).isPresent(), () -> model.setPin( id, new Pin( Shown.REFERENCE, 0 ) ) ),
-                new Tool( Glyph.FINAL,     "Show the final painting", () -> model.picture( Shown.FINAL ).isPresent(),     () -> model.setPin( id, Pin.FINAL ) ),
-                new Tool( Glyph.BOOKMARK,  "Show a bookmarked stage", () -> !model.getBookmarks().isEmpty(),              () -> showBookmarks( id, w[0] ) ) ) ) ;
+        w[0] = new PictureInPicture( store, k.place(), () -> moved( w[0] ), this::save, () -> model.unpin( id ), List.of() ) ;
+        w[0].setTools( tools( id, w[0] ) ) ;
         w[0].setName( "picture" ) ;
         w[0].setLook( k.look() ) ;
         w[0].setZone( zone.get() ) ;
@@ -134,6 +168,15 @@ class PipDeck {
         w[0].addMouseListener( focus ) ;
         w[0].setComponentPopupMenu( menu( id, w[0] ) ) ;
         return w[0] ;
+    }
+
+    private List<Tool> tools( int id, PictureInPicture w ) {
+        List<Tool> l = new ArrayList<>( List.of(
+                new Tool( Glyph.REFERENCE, "Show the original",       () -> model.picture( Shown.REFERENCE ).isPresent(), () -> model.setPin( id, new Pin( Shown.REFERENCE, 0 ) ) ),
+                new Tool( Glyph.FINAL,     "Show the final painting", () -> model.picture( Shown.FINAL ).isPresent(),     () -> model.setPin( id, Pin.FINAL ) ) ) ) ;
+        if( stacked.getAsBoolean() ) l.add( new Tool( Glyph.LAYERS, "Show the painting so far, from the front", () -> true, () -> model.setPin( id, Pin.SO_FAR ) ) ) ;
+        l.add(  new Tool( Glyph.BOOKMARK,  "Show a bookmarked stage", () -> !model.getBookmarks().isEmpty(),              () -> showBookmarks( id, w ) ) ) ;
+        return l ;
     }
 
     // ---------------- All of them ----------------
@@ -165,6 +208,7 @@ class PipDeck {
     // ---------------- Choosing the picture ----------------
 
     private String title( Pin p ) {
+        if( p.equals( Pin.SO_FAR ) ) return "So far · " + TimeCode.label( model.getStages().get( model.getStage() ).time() ) ;
         return p.what() == Shown.STAGE ? TimeCode.label( model.getStages().get( p.stage() ).time() ) : p.what().title() ;
     }
 
@@ -180,6 +224,7 @@ class PipDeck {
                 JMenuItem fin = item( "Final painting", () -> model.setPin( id, Pin.FINAL ) ) ;
                 fin.setEnabled( model.picture( Shown.FINAL ).isPresent() ) ;
                 add( fin ) ;
+                if( stacked.getAsBoolean() ) add( item( "Painting so far, from the front", () -> model.setPin( id, Pin.SO_FAR ) ) ) ;
                 add( item( "Current stage", () -> model.setPin( id, new Pin( Shown.STAGE, model.getStage() ) ) ) ) ;
                 JMenu marked = new JMenu( "Bookmark" ) ;
                 marked.setEnabled( !model.getBookmarks().isEmpty() ) ;

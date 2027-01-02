@@ -1,5 +1,6 @@
 package com.sandy.arttutor.ui.stack;
 
+import com.sandy.arttutor.model.Pin ;
 import com.sandy.arttutor.model.TutorModel ;
 import com.sandy.arttutor.model.event.TutorEvent ;
 import com.sandy.arttutor.ui.common.Icons ;
@@ -95,7 +96,7 @@ public final class StackPanel {
         for( int i = 1; i <= MOST; i++ ) most.addItem( String.valueOf( i ) ) ;
         most.setFocusable( false ) ;
         most.setMaximumRowCount( MOST + 1 ) ;
-        most.setToolTipText( "How many of the latest panes stand apart. All before them are merged into one pane behind them." ) ;
+        most.setToolTipText( "How many of the latest panes stand apart. All before them are merged into one pane behind them, and at the end the last ones too, one by one." ) ;
         most.addActionListener( e -> {
             if( !showing ) view.setMost( most.getSelectedIndex() ) ;
         } ) ;
@@ -303,6 +304,8 @@ public final class StackPanel {
                 back.addActionListener( e -> view.showAll() ) ;
                 add( view.isFront() ? "Turn to the side" : "Turn to the front" ).addActionListener( e -> view.setFront( !view.isFront() ) ) ;
                 add( "Reset view" ).addActionListener( e -> view.resetView() ) ;
+                addSeparator() ;
+                add( "Open the front view in a small window" ).addActionListener( e -> model.pin( Pin.SO_FAR ) ) ;
                 super.show( c, x, y ) ;
             }
         } ;

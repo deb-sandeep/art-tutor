@@ -50,8 +50,10 @@ and run its `arttutor` script. `mvn test` runs the tests.
   stack: drag them to turn it, click the end of one to look along it, or double-click between them to reset the view. "Fade" sets how long a pane takes to come or go. Panes are one per stage or one per group; right-click one to split it into its stages, merge
   it with the one below or with its section, hide it or see it alone. To merge several, click the first in the strip, ⇧-click the last,
   and press "Merge" (M). "Merge finished sections" makes one pane of a group as soon as you are past it, and "Keep apart" leaves only
-  the latest panes standing apart, with all before them merged into one. The panes are worked out the first time and kept in the tutorial's `panes` folder,
-  which "Free up space…" can remove.
+  the latest panes standing apart, with all before them merged into one; when fewer than that are still to come, they join it one by one, until all are one. The panes are worked out the first time and kept in the tutorial's `panes` folder,
+  which "Free up space…" can remove. To see the painting from the front as well, right-click the stack and open the front view in a
+  small window, or press the button with three layers in a small window you have. It shows the real picture of the stage you are at,
+  moves on with you, and is there only while the layer stack is on.
 - **Small picture windows**: right-click any picture, or press the button with a
   plus, to open it in a small window over the display. Open as many as you like;
   each has its own picture, place and zoom. Drag a window to move it, or its edges

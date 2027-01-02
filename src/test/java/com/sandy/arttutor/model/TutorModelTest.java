@@ -119,6 +119,16 @@ public class TutorModelTest {
         assertEquals( "the last stage instead", List.of( new File( "/t/3.png" ) ), pinned() ) ;
     }
 
+    @Test
+    public void thePaintingSoFarFollowsTheStage() {
+        m.pin( Pin.SO_FAR ) ;
+        m.showStage( 2 ) ;
+        assertEquals( List.of( new File( "/t/3.png" ) ), pinned() ) ;
+        m.showStage( 0 ) ;
+        assertEquals( List.of( new File( "/t/1.png" ) ), pinned() ) ;
+        assertEquals( List.of( Pin.SO_FAR ), Pin.parseAll( Pin.toText( m.getPins().values() ) ) ) ;
+    }
+
     private List<File> pinned() {
         return m.getPins().values().stream().map( p -> m.file( p ).get() ).toList() ;
     }
@@ -199,12 +209,13 @@ public class TutorModelTest {
         m.toggleBookmark( 2 ) ;
         m.setListing( Listing.ONLY_BOOKMARKS ) ;
         for( int i = 0; i < 3; i++ ) m.pin( new Pin( Shown.STAGE, i ) ) ;
+        m.pin( Pin.SO_FAR ) ;
         List<String> gone = new java.util.ArrayList<>() ;
         Stages.Removed r = Stages.remove( dir.toFile(), Set.of( "1.png" ), f -> gone.add( f.getName() ) ) ;
         m.stagesRemoved( r.tutorial() ) ;
         assertEquals( List.of( "1.png" ), gone ) ;
         assertEquals( "the same picture on display", new File( dir.toFile(), "2.png" ), m.displayedFile().get() ) ;
-        assertEquals( List.of( new Pin( Shown.STAGE, 0 ), new Pin( Shown.STAGE, 1 ) ), List.copyOf( m.getPins().values() ) ) ;
+        assertEquals( List.of( new Pin( Shown.STAGE, 0 ), new Pin( Shown.STAGE, 1 ), Pin.SO_FAR ), List.copyOf( m.getPins().values() ) ) ;
         assertEquals( List.of( 0, 1 ), m.getBookmarks() ) ;
         r = Stages.remove( dir.toFile(), Set.of( "2.png" ), f -> gone.add( f.getName() ) ) ;
         m.stagesRemoved( r.tutorial() ) ;

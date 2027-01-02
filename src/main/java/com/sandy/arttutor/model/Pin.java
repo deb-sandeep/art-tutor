@@ -9,11 +9,14 @@ import java.util.stream.Collectors ;
 /**
  * Which picture is shown in a small window over the display.
  *
- * @param stage its place among the stages; 0 for the original and the final painting
+ * @param stage its place among the stages; 0 for the original and the final painting, -1 for the one the user is at
  */
 public record Pin( Shown what, int stage ) {
 
     public static final Pin FINAL = new Pin( Shown.FINAL, 0 ) ;
+
+    /** The painting as it is at the stage the user is at, whichever that is. */
+    public static final Pin SO_FAR = new Pin( Shown.STAGE, -1 ) ;
 
     /** As saved in the preferences: "FINAL:0". */
     public String toText() {
@@ -34,7 +37,7 @@ public record Pin( Shown what, int stage ) {
     public static Pin parse( String text ) {
         try {
             String[] p = text.split( ":" ) ;
-            return new Pin( Shown.valueOf( p[0] ), Math.max( 0, Integer.parseInt( p[1] ) ) ) ;
+            return new Pin( Shown.valueOf( p[0] ), Math.max( -1, Integer.parseInt( p[1] ) ) ) ;
         }
         catch( RuntimeException e ) {
             return null ;

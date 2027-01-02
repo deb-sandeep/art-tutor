@@ -624,9 +624,12 @@ public final class StackView extends JComponent {
 
     private Key key( int i ) {
         Pane p = panes.get( i ) ;
+        return new Key( file( p.from() ), file( isGrowing( p ) ? model.getStage() : p.to() ) ) ;       // the one the user stands on grows with each stage
+    }
+
+    private boolean isGrowing( Pane p ) {
         int stage = model.getStage() ;
-        boolean part = stage > p.from() && stage < p.to() && used.contains( stage ) ;
-        return new Key( file( p.from() ), file( part ? stage : p.to() ) ) ;       // the one the user stands on grows with each stage
+        return stage > p.from() && stage < p.to() && used.contains( stage ) ;
     }
 
     private Sheet sheet( int i ) {
@@ -635,9 +638,9 @@ public final class StackView extends JComponent {
     }
 
     /** The panes that are one when so many are there. */
-    private void wantMerged( int standing, List<Key> l ) {
+    private void wantMerged( int standing, boolean growing, List<Key> l ) {
         if( !sections && most == 0 ) return ;
-        int[] at = places( standing ) ;
+        int[] at = places( standing, most, growing ) ;
         for( int i = 0; i < standing; i++ ) {
             int end = i ;
             while( end + 1 < standing && at[end + 1] >= 0 && at[end + 1] == at[i] ) end++ ;
@@ -655,8 +658,9 @@ public final class StackView extends JComponent {
             l.add( key( at ) ) ;
             if( only && ghost ) l.add( new Key( null, file( panes.get( at ).from() ) ) ) ;
         }
-        for( int s = standing(); s <= Math.min( panes.size(), standing() + AHEAD ); s++ ) wantMerged( s, l ) ;
-        for( int s = standing() - 1; s >= Math.max( 0, standing() - 3 ); s-- ) wantMerged( s, l ) ;
+        if( at >= 0 && isGrowing( panes.get( at ) ) ) wantMerged( at + 1, true, l ) ;
+        for( int s = standing(); s <= Math.min( panes.size(), standing() + AHEAD ); s++ ) wantMerged( s, false, l ) ;
+        for( int s = standing() - 1; s >= Math.max( 0, standing() - 3 ); s-- ) wantMerged( s, false, l ) ;
         for( Pane p : panes ) l.add( new Key( file( p.from() ), file( p.to() ) ) ) ;
         store.want( l.stream().distinct().toList() ) ;
     }
@@ -753,20 +757,18 @@ public final class StackView extends JComponent {
 
     /** The panes' places in the stack when so many are there. */
     int[] places( int standing ) {
-        return Merging.places( panes.stream().map( Pane::group ).toList(), this::isIn, standing, sections, most ) ;
+        return places( standing, most, standing > 0 && standing == standing() && isGrowing( panes.get( standing - 1 ) ) ) ;
     }
 
-    /** Between two places: all of the deck has room, or only as many as can be apart. */
-    private double gap( int[] places, double depth ) {
-        int all = java.util.Arrays.stream( places ).max().orElse( 0 ) + 1 ;
-        if( most > 0 && above == Above.HIDDEN ) all = Math.min( all, most + 1 ) ;
-        return depth / Math.max( 6, all ) ;
+    private int[] places( int standing, int most, boolean growing ) {
+        return Merging.places( panes.stream().map( Pane::group ).toList(), this::isIn, standing, sections, most, growing ) ;
     }
 
-    /** How high the stack gets with all of its panes. */
-    private double reach( int[] places, double gap ) {
-        int all = java.util.Arrays.stream( places ).max().orElse( 0 ) + 1 ;
-        return gap * ( most > 0 && above == Above.HIDDEN ? Math.min( all, most + 1 ) : all ) ;
+    /** How many places there is room for: all of the deck's, or only as many as can be apart. It stays so while the stack closes up at the end. */
+    private int room( int[] places, int standing ) {
+        boolean few = most > 0 && above == Above.HIDDEN ;
+        int all = java.util.Arrays.stream( few ? places( standing, 0, false ) : places ).max().orElse( 0 ) + 1 ;
+        return few ? Math.min( all, most + 1 ) : all ;
     }
 
     /** The paint of some panes on one; null while it isn't made. */
@@ -789,8 +791,9 @@ public final class StackView extends JComponent {
             int low = (int) Math.floor( pos ), up = (int) Math.ceil( pos ) ;
             double part = pos - low ;
             int[] a = places( low ), b = low == up ? a : places( up ) ;              // on the way from one arrangement to the next
-            double gapA = gap( a, depth ) * open, gapB = gap( b, depth ) * open ;
-            reach = reach( a, gapA ) * ( 1 - part ) + reach( b, gapB ) * part ;
+            int roomA = room( a, low ), roomB = low == up ? roomA : room( b, up ) ;
+            double gapA = depth / Math.max( 6, roomA ) * open, gapB = depth / Math.max( 6, roomB ) * open ;
+            reach = gapA * roomA * ( 1 - part ) + gapB * roomB * part ;                  // how high it gets with all of its panes
             for( int i = 0, before = -1; i < n; i++ ) {
                 if( !isIn( i ) ) continue ;
                 z = ( a[i] + 1 ) * gapA * ( 1 - part ) + ( b[i] + 1 ) * gapB * part ;

@@ -133,7 +133,7 @@ public class DisplayPanel extends SectionPanel {
             }
         } ;
         pips = new PipDeck( model, store, prefs, easel, view::getZone, ( g, w, h ) -> grid.paint( g, w, h ), focus,
-                            () -> video.isIn( VideoPlace.SMALL ) ? video.small().getPlace() : null ) ;
+                            () -> video.isIn( VideoPlace.SMALL ) ? video.small().getPlace() : null, () -> stacked ) ;
         easel.addMouseListener( focus ) ;
         view.addMouseListener( focus ) ;
         stack.view().addMouseListener( focus ) ;
@@ -299,7 +299,14 @@ public class DisplayPanel extends SectionPanel {
         prefs.putBoolean( PREF_STACK, stacked ) ;
         Prefs.flush( prefs ) ;
         if( stacked && model.getShown() != Shown.STAGE ) model.showStage( model.getStage() ) ;
+        pips.stackChanged() ;
         arrangeStack() ;
+    }
+
+    /** Shows or hides the small windows. If all there are belong to the layer stack, and that is off, another is opened. */
+    public void togglePip() {
+        if( model.isPinShowing() && !model.getPins().isEmpty() && !pips.isAnyVisible() ) model.pin( model.usualPin() ) ;
+        else model.setPinShowing( !model.isPinShowing() ) ;
     }
 
     private void arrangeStack() {
