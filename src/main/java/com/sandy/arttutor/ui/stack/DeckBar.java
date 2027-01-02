@@ -39,11 +39,20 @@ final class DeckBar extends JComponent {
             public void mousePressed( MouseEvent e ) {
                 if( e.isPopupTrigger() || e.getButton() != MouseEvent.BUTTON1 || view.getPanes().isEmpty() ) return ;
                 bottom = Math.abs( e.getX() - x( view.getFloor() ) ) <= 7 && e.getY() > getHeight() - MARKS - 6 ;
+                if( e.isShiftDown() && !bottom ) {
+                    view.chooseTo( cell( e.getX() ) ) ;
+                    return ;
+                }
+                if( !bottom ) view.choose( -1 ) ;
                 drag( e ) ;
             }
 
             @Override
             public void mouseDragged( MouseEvent e ) {
+                if( e.isShiftDown() && !bottom ) {
+                    view.chooseTo( cell( e.getX() ) ) ;
+                    return ;
+                }
                 if( ( e.getModifiersEx() & MouseEvent.BUTTON1_DOWN_MASK ) != 0 && !view.getPanes().isEmpty() ) drag( e ) ;
             }
 
@@ -83,7 +92,7 @@ final class DeckBar extends JComponent {
     public String getToolTipText( MouseEvent e ) {
         int i = cell( e.getX() ) ;
         if( Math.abs( e.getX() - x( view.getFloor() ) ) <= 7 && e.getY() > getHeight() - MARKS - 6 ) return "Drag to take off the lowest panes" ;
-        return i < 0 ? "The paper" : "Pane " + ( i + 1 ) + " · " + view.about( i ) ;
+        return i < 0 ? "The paper" : "Pane " + ( i + 1 ) + " · " + view.about( i ) + " (⇧-click to choose several)" ;
     }
 
     @Override
@@ -111,8 +120,8 @@ final class DeckBar extends JComponent {
                 g.setColor( new Color( 0, 0, 0, 60 ) ) ;
                 g.fillRect( a + gap, foot - tall, Math.max( 1, b - a - 2 * gap ), 1 ) ;        // near-white paint is seen too
             }
-            if( i == view.getHover() || i == view.getChosen() ) {
-                g.setColor( UiKeys.color( i == view.getChosen() ? UiKeys.CHOSEN : UiKeys.REACHED ) ) ;
+            if( i == view.getHover() || view.isChosen( i ) ) {
+                g.setColor( UiKeys.color( view.isChosen( i ) ? UiKeys.CHOSEN : UiKeys.REACHED ) ) ;
                 g.drawRect( a, NAMES, Math.max( 2, b - a - 1 ), foot - NAMES - 1 ) ;
             }
             String group = view.getPanes().get( i ).group() ;
@@ -127,6 +136,14 @@ final class DeckBar extends JComponent {
                 g.fillRect( from, 2, 1, foot - 2 ) ;
             }
             start = i + 1 ;
+        }
+        int[] at1 = view.isOnly() ? new int[0] : view.places( top ) ;          // a line under those that are one
+        g.setColor( UIManager.getColor( "Label.foreground" ) ) ;
+        for( int i = 0; i < Math.min( top, at1.length ); i++ ) {
+            int end = i ;
+            while( end + 1 < top && at1[end + 1] >= 0 && at1[end + 1] == at1[i] ) end++ ;
+            if( end > i ) g.fillRect( x( i ) + 1, foot + 1, x( end + 1 ) - x( i ) - 2, 2 ) ;
+            i = end ;
         }
         mark( g, x( view.getFloor() ), foot, UIManager.getColor( "Label.disabledForeground" ) ) ;
         int at = x( top ) ;

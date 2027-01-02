@@ -17,8 +17,14 @@ final class Renderer {
      * @param z     its height
      * @param alpha 0–1, how much of it is there
      * @param tint  the share of light the bare glass takes away
+     * @param dried for this sheet, if it is more than for all: 1 when it lies on the sheet it belongs to
      */
-    record Layer( Sheet sheet, double z, double alpha, double tint ) {}
+    record Layer( Sheet sheet, double z, double alpha, double tint, double dried ) {
+
+        Layer( Sheet sheet, double z, double alpha, double tint ) {
+            this( sheet, z, alpha, tint, 0 ) ;
+        }
+    }
 
     private Renderer() {}
 
@@ -46,7 +52,7 @@ final class Renderer {
             java.util.Arrays.fill( r, back >> 16 & 255 ) ;
             java.util.Arrays.fill( g, back >> 8 & 255 ) ;
             java.util.Arrays.fill( b, back & 255 ) ;
-            for( int i = 0; i < n; i++ ) row( layers.get( i ), inv[i], level[i], eye.width(), eye.height(), y, w, (float) dried, fine, r, g, b ) ;
+            for( int i = 0; i < n; i++ ) row( layers.get( i ), inv[i], level[i], eye.width(), eye.height(), y, w, (float) Math.max( dried, layers.get( i ).dried() ), fine, r, g, b ) ;
             for( int x = 0, o = y * w; x < w; x++ ) out[o + x] = whole( r[x] ) << 16 | whole( g[x] ) << 8 | whole( b[x] ) ;
         } ) ;
     }

@@ -59,6 +59,11 @@ final class Deck {
         if( ends.contains( p.from() ) ) ends.remove( p.from() ) ;
     }
 
+    /** Makes one pane of these and all between them. */
+    void join( Pane first, Pane last ) {
+        ends.subSet( first.to(), last.to() ).clear() ;
+    }
+
     boolean canJoin( Pane p ) {
         return ends.contains( p.from() ) ;
     }

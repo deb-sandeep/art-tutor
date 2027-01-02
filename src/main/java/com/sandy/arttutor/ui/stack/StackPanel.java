@@ -34,6 +34,7 @@ import java.util.prefs.Preferences ;
 public final class StackPanel {
 
     private static final String PREF_LOOK = "stackLook", PREF_DECKS = "decks" ;
+    private static final int    MOST = 20 ;
 
     private final TutorModel  model ;
     private final Preferences prefs ;
@@ -46,10 +47,12 @@ public final class StackPanel {
                                 ghost  = toggle( "Over what was there", "Under a single pane, faintly show the painting it was added to" ),
                                 sketch = toggle( "Sketch", "The paper at the bottom shows the first stage, or is white" ) ;
     private final JButton       off = Icons.iconOnly( new JButton(), Glyph.MINUS ), on = Icons.iconOnly( new JButton(), Glyph.PLUS ),
-                                all = new JButton( "All panes" ), reset = new JButton( "Reset view" ) ;
+                                all = new JButton( "All panes" ), reset = new JButton( "Reset view" ), merge = new JButton( "Merge" ) ;
+    private final JToggleButton sections = toggle( "Merge finished sections", "As soon as you are past the last pane of a group, its panes become one" ) ;
+    private final JComboBox<String> most = new JComboBox<>() ;
     private final JComboBox<Panes> kind  = new JComboBox<>() ;
     private final JComboBox<Above> above = new JComboBox<>( Above.values() ) ;
-    private final JSlider       spread = new JSlider( 30, 500 ), fade = new JSlider( 0, (int) ( StackView.MAX_FADE * 10 ) ) ;
+    private final JSlider       spread = new JSlider( 0, 100 ), fade = new JSlider( 0, (int) ( StackView.MAX_FADE * 10 ) ) ;
     private final JLabel        lasts = new JLabel( "0.0 s" ) ;
     private final Timer         save = new Timer( 400, e -> save() ) ;
     private String              toSave, deck = "" ;     // the tutorial whose arrangement is still to be saved, and that
@@ -84,8 +87,20 @@ public final class StackPanel {
         reset.setFocusable( false ) ;
         reset.setToolTipText( "Put the stack back in the middle, at its first angle and size (0). The panes stay as they are." ) ;
         reset.addActionListener( e -> view.resetView() ) ;
+        merge.setFocusable( false ) ;
+        merge.setToolTipText( "Make one pane of those chosen (M). Click the first in the strip, and ⇧-click the last." ) ;
+        merge.addActionListener( e -> view.joinChosen() ) ;
+        sections.addActionListener( e -> view.setSections( sections.isSelected() ) ) ;
+        most.addItem( "All" ) ;
+        for( int i = 1; i <= MOST; i++ ) most.addItem( String.valueOf( i ) ) ;
+        most.setFocusable( false ) ;
+        most.setMaximumRowCount( MOST + 1 ) ;
+        most.setToolTipText( "How many of the latest panes stand apart. All before them are merged into one pane behind them." ) ;
+        most.addActionListener( e -> {
+            if( !showing ) view.setMost( most.getSelectedIndex() ) ;
+        } ) ;
         kind.setFocusable( false ) ;
-        kind.setToolTipText( "How the stages are put on panes. Right-click a pane to open it into its stages, or to join it with the one below." ) ;
+        kind.setToolTipText( "How the stages are put on panes. Right-click a pane to split it into its stages, or to merge it with others." ) ;
         kind.addActionListener( e -> {
             if( !showing && kind.getSelectedItem() != null ) view.setKind( (Panes) kind.getSelectedItem() ) ;
         } ) ;
@@ -98,7 +113,7 @@ public final class StackPanel {
         spread.setPreferredSize( new Dimension( 110, spread.getPreferredSize().height ) ) ;
         spread.setToolTipText( "How far the panes stand apart" ) ;
         spread.addChangeListener( e -> {
-            if( !showing ) view.setSpread( spread.getValue() / 100.0 ) ;
+            if( !showing ) view.setSpread( StackView.MIN_SPREAD * Math.pow( StackView.MAX_SPREAD / StackView.MIN_SPREAD, spread.getValue() / 100.0 ) ) ;
         } ) ;
 
         fade.setFocusable( false ) ;
@@ -112,7 +127,7 @@ public final class StackPanel {
         fading.add( lasts, BorderLayout.EAST ) ;
 
         JPanel row = new JPanel( new Wrapping() ) ;
-        for( Component c : new Component[]{ off, on, front, reset, only, ghost, sketch, named( "Panes:", kind ), named( "Above:", above ), named( "Apart:", spread ), fading, all } ) row.add( c ) ;
+        for( Component c : new Component[]{ off, on, front, reset, only, ghost, sketch, named( "Panes:", kind ), merge, sections, named( "Keep apart:", most ), named( "Above:", above ), named( "Apart:", spread ), fading, all } ) row.add( c ) ;
         controls.setBorder( BorderFactory.createEmptyBorder( 4, 4, 2, 4 ) ) ;
         controls.addComponentListener( new java.awt.event.ComponentAdapter() {
             @Override
@@ -188,7 +203,7 @@ public final class StackPanel {
         kind.setSelectedItem( view.getKind() ) ;
         above.setSelectedItem( view.getAbove() ) ;
         above.setEnabled( !view.isOnly() ) ;
-        spread.setValue( (int) Math.round( view.getSpread() * 100 ) ) ;
+        spread.setValue( (int) Math.round( 100 * Math.log( view.getSpread() / StackView.MIN_SPREAD ) / Math.log( StackView.MAX_SPREAD / StackView.MIN_SPREAD ) ) ) ;
         fade.setValue( (int) Math.round( view.getFade() * 10 ) ) ;
         lasts.setText( fade.getValue() == 0 ? "off" : fade.getValue() / 10.0 + " s" ) ;
         spread.setEnabled( !view.isFront() && !view.isOnly() ) ;
@@ -199,6 +214,12 @@ public final class StackPanel {
         sketch.setSelected( view.isSketch() ) ;
         sketch.setEnabled( !view.isOnly() ) ;
         all.setEnabled( !view.isWhole() ) ;
+        merge.setEnabled( view.countChosen() > 1 ) ;
+        merge.setText( view.countChosen() > 1 ? "Merge " + view.countChosen() : "Merge" ) ;
+        sections.setSelected( view.isSections() ) ;
+        sections.setEnabled( !view.isOnly() && ( view.isSections() || view.getPanes().stream().anyMatch( p -> p.group() != null ) ) ) ;
+        most.setSelectedIndex( Math.min( MOST, view.getMost() ) ) ;
+        most.setEnabled( !view.isOnly() ) ;
         reset.setEnabled( view.isMovedAway() ) ;
         off.setEnabled( view.canWalk( -1 ) ) ;
         on.setEnabled( view.canWalk( 1 ) ) ;
@@ -224,6 +245,7 @@ public final class StackPanel {
         switch( code ) {
             case KeyEvent.VK_PERIOD -> view.walk( 1 ) ;
             case KeyEvent.VK_COMMA  -> view.walk( -1 ) ;
+            case KeyEvent.VK_M      -> view.joinChosen() ;
             case KeyEvent.VK_T      -> view.setFront( !view.isFront() ) ;
             case KeyEvent.VK_S      -> view.setOnly( !view.isOnly() ) ;
             case KeyEvent.VK_H      -> {
@@ -251,7 +273,7 @@ public final class StackPanel {
                 int at = over == bar ? bar.cell( x ) : view.at( new Point( x, y ) ), i = at >= 0 ? at : view.standing() - 1 ;
                 removeAll() ;
                 if( i >= 0 ) {
-                    view.choose( i ) ;
+                    if( !view.isChosen( i ) ) view.choose( i ) ;
                     JMenuItem title = add( "Pane " + ( i + 1 ) + " · " + view.about( i ) ) ;
                     title.setEnabled( false ) ;
                     addSeparator() ;
@@ -264,16 +286,21 @@ public final class StackPanel {
                     add( view.isHidden( i ) ? "Show it again" : "Hide it" ).addActionListener( e -> view.setHidden( i, !view.isHidden( i ) ) ) ;
                     addSeparator() ;
                     int n = view.getDeck().steps( view.getPanes().get( i ) ).size() ;
-                    JMenuItem open = add( n > 1 ? "Open it into its " + n + " stages" : "Open it into its stages" ), join = add( "Join it with the pane below" ) ;
+                    JMenuItem open = add( n > 1 ? "Split it into its " + n + " stages" : "Split it into its stages" ), join = add( "Merge it with the pane below" ) ;
                     open.setEnabled( n > 1 ) ;
                     open.addActionListener( e -> view.open( i ) ) ;
                     join.setEnabled( view.getDeck().canJoin( view.getPanes().get( i ) ) ) ;
                     join.addActionListener( e -> view.join( i ) ) ;
+                    int[] s = view.section( i ) ;
+                    JMenuItem whole = add( view.getPanes().get( i ).group() == null ? "Merge its section" : "Merge the section “" + view.getPanes().get( i ).group() + "”" ) ;
+                    whole.setEnabled( s[1] > s[0] ) ;
+                    whole.addActionListener( e -> view.join( s[0], s[1] ) ) ;
+                    if( view.countChosen() > 1 ) add( "Merge the " + view.countChosen() + " panes chosen" ).addActionListener( e -> view.joinChosen() ) ;
                     addSeparator() ;
                 }
-                JMenuItem whole = add( "Put all panes back" ) ;
-                whole.setEnabled( !view.isWhole() ) ;
-                whole.addActionListener( e -> view.showAll() ) ;
+                JMenuItem back = add( "Put all panes back" ) ;
+                back.setEnabled( !view.isWhole() ) ;
+                back.addActionListener( e -> view.showAll() ) ;
                 add( view.isFront() ? "Turn to the side" : "Turn to the front" ).addActionListener( e -> view.setFront( !view.isFront() ) ) ;
                 add( "Reset view" ).addActionListener( e -> view.resetView() ) ;
                 super.show( c, x, y ) ;

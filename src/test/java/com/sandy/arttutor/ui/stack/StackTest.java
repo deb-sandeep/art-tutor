@@ -122,6 +122,36 @@ public class StackTest {
         assertEquals( AxisControl.Axis.TOP, l.get( l.size() - 1 ).axis() ) ;
     }
 
+    private static String places( int standing, boolean sections, int most, Integer... hidden ) {
+        List<String> groups = Arrays.asList( "sky", "sky", "sky", "sea", "sea", null, null, "sky" ) ;
+        StringBuilder s = new StringBuilder() ;
+        for( int p : Merging.places( groups, i -> !Arrays.asList( hidden ).contains( i ), standing, sections, most ) ) s.append( p < 0 ? "-" : p ) ;
+        return s.toString() ;
+    }
+
+    @Test
+    public void panesAreOneForNow() {
+        assertEquals( "01234567", places( 8, false, 0 ) ) ;
+        assertEquals( "on its last pane the section is still open", "01234567", places( 3, true, 0 ) ) ;
+        assertEquals( "past it", "00012345", places( 4, true, 0 ) ) ;
+        assertEquals( "without a group they stay, and a group come back to is another", "00011234", places( 8, true, 0 ) ) ;
+        assertEquals( "three apart and one behind them", "00000123", places( 8, false, 3 ) ) ;
+        assertEquals( "01234567", places( 4, false, 3 ) ) ;
+        assertEquals( "00123456", places( 5, false, 3 ) ) ;
+        assertEquals( "a merged section counts as one", "00000123", places( 8, true, 3 ) ) ;
+        assertEquals( "00000123", places( 7, true, 2 ) ) ;
+        assertEquals( "one that is hidden", "0-012345", places( 4, true, 0, 1 ) ) ;
+    }
+
+    @Test
+    public void severalPanesAreMerged() {
+        Deck d = new Deck( SIX, StackTest::group ) ;
+        d.join( d.getPanes().get( 1 ), d.getPanes().get( 3 ) ) ;
+        assertEquals( "0-1 1-4 4-5", text( d ) ) ;
+        d.open( d.getPanes().get( 1 ) ) ;
+        assertEquals( "0-1 1-2 2-3 3-4 4-5", text( d ) ) ;
+    }
+
     @Test
     public void nothingIsDrawnBesideASheet() {
         int[] paper = new int[1200], out = new int[100 * 60] ;

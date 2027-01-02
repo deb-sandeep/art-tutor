@@ -75,7 +75,8 @@ public final class StackView extends JComponent {
         }
     }
 
-    public static final double MAX_ZOOM = 8, MIN_ZOOM = 0.5, MAX_FADE = 3 ;
+    public static final double MAX_ZOOM = 8, MIN_ZOOM = 0.5, MAX_FADE = 3, MIN_SPREAD = 0.3, MAX_SPREAD = 15 ;
+    private static final int   AHEAD = 8, FEW = 4 ;
     private static final int    LIGHT = 0xE9E9E9, WHITE = 0xFBFBFB, MARGIN = 26 ;      // the light has to come through the glass in the dark theme too
     private static final double UNFOLD = Math.toRadians( 14 ), MAX_YAW = Math.toRadians( 80 ), MAX_PITCH = Math.toRadians( 65 ) ;
     private static final double SIDE_YAW = Math.toRadians( 42 ), SIDE_PITCH = Math.toRadians( 12 ) ;
@@ -95,6 +96,8 @@ public final class StackView extends JComponent {
     private double  zoom = 1, panX, panY, spread = 1.5 ;
     private Above   above = Above.HIDDEN ;
     private boolean only, ghost = true, sketch = true ;
+    private boolean sections ;                               // those the user is past are one pane
+    private int     most ;                                   // panes that stay apart; 0 for all
 
     private double  pos ;                                        // how many panes are there now, on its way to where the user stands
     private double  fade = 0.5 ;                                 // seconds for panes to come or go
@@ -102,7 +105,7 @@ public final class StackView extends JComponent {
     private long    fadeStart ;
     private double  toYaw, toPitch ;
     private boolean turning ;
-    private int     hover = -1, chosen = -1 ;                    // places in the deck
+    private int     hover = -1, chosen = -1, chosenTo = -1 ;                    // places in the deck
 
     private BufferedImage image ;
     private boolean       dirty = true, moving ;
@@ -113,8 +116,17 @@ public final class StackView extends JComponent {
     private final Timer   settle = new Timer( 140, e -> settled() ), step = new Timer( 16, e -> animate() ) ;
     private long          last ;
 
-    /** A pane as it is drawn now. @param place in the deck; -1 for the paper */
-    private record Seen( int place, double z, double alpha, boolean outline ) {}
+    /** A pane, or some that are one, as it is drawn now. @param place the uppermost in the deck; -1 for the paper. @param joined 1 when it lies on the one before */
+    private record Seen( int place, int first, double z, double alpha, boolean outline, double joined ) {
+
+        Seen( int place, double z, double alpha, boolean outline ) {
+            this( place, place, z, alpha, outline, 0 ) ;
+        }
+
+        boolean has( int i ) {
+            return i >= 0 && i >= first && i <= place ;
+        }
+    }
 
     /** @param onChange called when something about the stack changes, except where the user stands */
     StackView( TutorModel model, Runnable onChange ) {
@@ -157,6 +169,10 @@ public final class StackView extends JComponent {
                 from = null ;
                 if( moved ) return ;
                 int i = at( e.getPoint() ) ;
+                if( e.isShiftDown() ) {
+                    chooseTo( i ) ;
+                    return ;
+                }
                 choose( i ) ;
                 if( e.getClickCount() == 2 && i >= 0 ) standAt( i ) ;
             }
@@ -205,7 +221,7 @@ public final class StackView extends JComponent {
         if( kind == Panes.GROUPS )   deck.byGroup() ;
         else if( kind == Panes.OWN ) deck.setEnds( ends ) ;
         panes = deck.getPanes() ;
-        hover = chosen = -1 ;
+        hover = chosen = chosenTo = -1 ;
         pos   = standing() ;
         want() ;
         changed() ;
@@ -298,13 +314,51 @@ public final class StackView extends JComponent {
         rearrange( () -> deck.join( panes.get( i ) ) ) ;
     }
 
+    /** One pane of those chosen. */
+    void joinChosen() {
+        if( countChosen() > 1 ) join( Math.min( chosen, chosenTo ), Math.max( chosen, chosenTo ) ) ;
+    }
+
+    void join( int first, int last ) {
+        Pane a = panes.get( first ), b = panes.get( last ) ;
+        boolean on = standing() - 1 >= first && standing() - 1 < last ;
+        rearrange( () -> deck.join( a, b ) ) ;
+        if( on ) standAt( deck.at( b.to() ) ) ;                 // or only a part of it would be there
+    }
+
+    /** The first and last pane of the section a pane is in. */
+    int[] section( int i ) {
+        String g = panes.get( i ).group() ;
+        int a = i, b = i ;
+        while( g != null && a > 0 && g.equals( panes.get( a - 1 ).group() ) ) a-- ;
+        while( g != null && b + 1 < panes.size() && g.equals( panes.get( b + 1 ).group() ) ) b++ ;
+        return new int[]{ a, b } ;
+    }
+
+    boolean isSections() { return sections ; }
+    int     getMost()    { return most ; }
+
+    /** Whether the panes of a section become one when the user is past it. */
+    void setSections( boolean b ) {
+        sections = b ;
+        want() ;
+        altered() ;
+    }
+
+    /** How many of the latest panes stay apart; all before them are one. 0 for no limit. */
+    void setMost( int n ) {
+        most = n ;
+        want() ;
+        altered() ;
+    }
+
     private void rearrange( Runnable r ) {
         r.run() ;
         kind   = Panes.OWN ;
         panes  = deck.getPanes() ;
         Set<Integer> ends = panes.stream().map( Pane::to ).collect( Collectors.toSet() ) ;
         hidden.retainAll( ends ) ;
-        hover  = chosen = -1 ;
+        hover  = chosen = chosenTo = -1 ;
         pos    = standing() ;
         want() ;
         altered() ;
@@ -341,6 +395,7 @@ public final class StackView extends JComponent {
     }
 
     private void altered() {
+        if( sections || most > 0 ) want() ;
         changed() ;
         onChange.run() ;
     }
@@ -386,7 +441,7 @@ public final class StackView extends JComponent {
     void setAbove( Above a )     { above = a ;  altered() ; }
     void setGhost( boolean b )   { ghost = b ;  want() ; altered() ; }
     void setSketch( boolean b )  { sketch = b ; altered() ; }
-    void setSpread( double d )   { spread = Math.max( 0.3, Math.min( 5, d ) ) ; moving() ; altered() ; }
+    void setSpread( double d )   { spread = Math.max( MIN_SPREAD, Math.min( MAX_SPREAD, d ) ) ; moving() ; altered() ; }
 
     /** How long panes take to come or go, in seconds; 0 for at once. While playing it is never longer than a picture is shown. */
     void setFade( double seconds ) {
@@ -484,7 +539,8 @@ public final class StackView extends JComponent {
 
     String lookText() {
         return String.join( ",", String.valueOf( yaw ), String.valueOf( pitch ), String.valueOf( sideYaw ), String.valueOf( sidePitch ), String.valueOf( spread ),
-                            above.name(), String.valueOf( only ), String.valueOf( ghost ), String.valueOf( sketch ), String.valueOf( fade ) ) ;
+                            above.name(), String.valueOf( only ), String.valueOf( ghost ), String.valueOf( sketch ), String.valueOf( fade ),
+                            String.valueOf( sections ), String.valueOf( most ) ) ;
     }
 
     void setLookText( String s ) {
@@ -499,12 +555,16 @@ public final class StackView extends JComponent {
             pitch     = Math.max( -MAX_PITCH, Math.min( MAX_PITCH, d[1] ) ) ;
             sideYaw   = d[2] ;
             sidePitch = d[3] ;
-            spread    = Math.max( 0.3, Math.min( 5, d[4] ) ) ;
+            spread    = Math.max( MIN_SPREAD, Math.min( MAX_SPREAD, d[4] ) ) ;
             above     = Above.valueOf( p[5] ) ;
             only      = Boolean.parseBoolean( p[6] ) ;
             ghost     = Boolean.parseBoolean( p[7] ) ;
             sketch    = Boolean.parseBoolean( p[8] ) ;
             if( p.length > 9 ) fade = Math.max( 0, Math.min( MAX_FADE, Double.parseDouble( p[9] ) ) ) ;
+            if( p.length > 11 ) {
+                sections = Boolean.parseBoolean( p[10] ) ;
+                most     = Math.max( 0, Integer.parseInt( p[11] ) ) ;
+            }
         }
         catch( RuntimeException e ) {
             // as they are
@@ -518,8 +578,25 @@ public final class StackView extends JComponent {
         onChange.run() ;
     }
 
+    /** Chooses all from the one chosen before, or else the one the user stands on, to this one. */
+    void chooseTo( int i ) {
+        if( i < 0 ) return ;
+        if( chosen < 0 ) chosen = Math.max( 0, standing() - 1 ) ;
+        chosenTo = i ;
+        repaint() ;
+        onChange.run() ;
+    }
+
+    boolean isChosen( int i ) {
+        return chosen >= 0 && i >= Math.min( chosen, chosenTo ) && i <= Math.max( chosen, chosenTo ) ;
+    }
+
+    int countChosen() {
+        return chosen < 0 ? 0 : Math.abs( chosen - chosenTo ) + 1 ;
+    }
+
     void choose( int i ) {
-        chosen = i ;
+        chosen = chosenTo = i ;
         repaint() ;
         onChange.run() ;
     }
@@ -529,10 +606,12 @@ public final class StackView extends JComponent {
         if( camera == null ) return -1 ;
         for( int k = seen.size() - 1; k >= 0; k-- ) {
             Seen s = seen.get( k ) ;
-            Sheet t = s.place() < 0 || s.outline() || s.alpha() < 0.5 ? null : sheet( s.place() ) ;
-            if( t == null ) continue ;
+            if( s.place() < 0 || s.outline() || s.alpha() < 0.5 ) continue ;
             double[] d = camera.dotAt( s.z(), p.x, p.y ) ;
-            if( t.pane.isPainted( (int) Math.floor( d[0] ), (int) Math.floor( d[1] ) ) ) return s.place() ;
+            for( int i = s.place(); i >= s.first(); i-- ) {
+                Sheet t = sheet( i ) ;
+                if( t != null && t.pane.isPainted( (int) Math.floor( d[0] ), (int) Math.floor( d[1] ) ) ) return i ;
+            }
         }
         return -1 ;
     }
@@ -555,6 +634,18 @@ public final class StackView extends JComponent {
         return s != null ? s : store.get( new Key( file( panes.get( i ).from() ), file( panes.get( i ).to() ) ) ) ;
     }
 
+    /** The panes that are one when so many are there. */
+    private void wantMerged( int standing, List<Key> l ) {
+        if( !sections && most == 0 ) return ;
+        int[] at = places( standing ) ;
+        for( int i = 0; i < standing; i++ ) {
+            int end = i ;
+            while( end + 1 < standing && at[end + 1] >= 0 && at[end + 1] == at[i] ) end++ ;
+            if( end > i ) l.add( new Key( file( panes.get( i ).from() ), file( panes.get( end ).to() ) ) ) ;
+            i = end ;
+        }
+    }
+
     private void want() {
         if( model.getOpen() == null || !isVisible() || used.isEmpty() ) return ;
         List<Key> l = new ArrayList<>() ;
@@ -564,6 +655,8 @@ public final class StackView extends JComponent {
             l.add( key( at ) ) ;
             if( only && ghost ) l.add( new Key( null, file( panes.get( at ).from() ) ) ) ;
         }
+        for( int s = standing(); s <= Math.min( panes.size(), standing() + AHEAD ); s++ ) wantMerged( s, l ) ;
+        for( int s = standing() - 1; s >= Math.max( 0, standing() - 3 ); s-- ) wantMerged( s, l ) ;
         for( Pane p : panes ) l.add( new Key( file( p.from() ), file( p.to() ) ) ) ;
         store.want( l.stream().distinct().toList() ) ;
     }
@@ -658,12 +751,34 @@ public final class StackView extends JComponent {
         return t * t * ( 3 - 2 * t ) ;
     }
 
+    /** The panes' places in the stack when so many are there. */
+    int[] places( int standing ) {
+        return Merging.places( panes.stream().map( Pane::group ).toList(), this::isIn, standing, sections, most ) ;
+    }
+
+    /** Between two places: all of the deck has room, or only as many as can be apart. */
+    private double gap( int[] places, double depth ) {
+        int all = java.util.Arrays.stream( places ).max().orElse( 0 ) + 1 ;
+        if( most > 0 && above == Above.HIDDEN ) all = Math.min( all, most + 1 ) ;
+        return depth / Math.max( 6, all ) ;
+    }
+
+    /** How high the stack gets with all of its panes. */
+    private double reach( int[] places, double gap ) {
+        int all = java.util.Arrays.stream( places ).max().orElse( 0 ) + 1 ;
+        return gap * ( most > 0 && above == Above.HIDDEN ? Math.min( all, most + 1 ) : all ) ;
+    }
+
+    /** The paint of some panes on one; null while it isn't made. */
+    private Sheet merged( int first, int end ) {
+        return store.get( new Key( file( panes.get( first ).from() ), file( panes.get( end ).to() ) ) ) ;
+    }
+
     /** Finds out which panes are seen, where, and from where. */
     private void arrange( Sheet paper ) {
         int w = paper.w[0], h = paper.h[0], n = panes.size(), top = standing() - 1 ;
-        double open = unfolded(), all = 0 ;
-        for( int i = 0; i < n; i++ ) if( isIn( i ) ) all++ ;
-        double depth = spread * w, gap = depth / Math.max( 6, all ) * open, z = 0, high = 0, lift = 0.5 * w * open ;
+        double open = unfolded() ;
+        double depth = spread * w, gap = depth / 6 * open, reach = gap, z = 0, high = 0, lift = 0.5 * w * open ;
         List<Seen> l = new ArrayList<>() ;
         if( only ) {
             l.add( new Seen( -1, 0, 1, false ) ) ;
@@ -671,16 +786,29 @@ public final class StackView extends JComponent {
         }
         else {
             l.add( new Seen( -1, 0, 1, false ) ) ;
-            for( int i = 0; i < n; i++ ) {
+            int low = (int) Math.floor( pos ), up = (int) Math.ceil( pos ) ;
+            double part = pos - low ;
+            int[] a = places( low ), b = low == up ? a : places( up ) ;              // on the way from one arrangement to the next
+            double gapA = gap( a, depth ) * open, gapB = gap( b, depth ) * open ;
+            reach = reach( a, gapA ) * ( 1 - part ) + reach( b, gapB ) * part ;
+            for( int i = 0, before = -1; i < n; i++ ) {
                 if( !isIn( i ) ) continue ;
-                z += gap ;
-                double there = Math.max( 0, Math.min( 1, pos - i ) ) ;           // less than 1 as it comes or goes
+                z = ( a[i] + 1 ) * gapA * ( 1 - part ) + ( b[i] + 1 ) * gapB * part ;
+                double there = Math.max( 0, Math.min( 1, pos - i ) ) ;               // less than 1 as it comes or goes
+                double joined = before < 0 ? 0 : ( a[i] == a[before] ? 1 - part : 0 ) + ( b[i] == b[before] ? part : 0 ) ;
+                int first = i ;
+                if( there == 1 ) {                                                   // those that are one are drawn as one
+                    int end = i ;
+                    while( end + 1 < n && isIn( end + 1 ) && pos - end - 1 >= 1 && a[end + 1] == a[i] && b[end + 1] == b[i] ) end++ ;
+                    if( end > i && merged( i, end ) != null ) i = end ;
+                }
+                before = i ;
                 if( there > 0 )                       high = Math.max( high, z * there ) ;
                 if( above == Above.APART ) {
-                    l.add( new Seen( i, z + lift * ( 1 - there ), there + ( 1 - there ) * open, false ) ) ;
+                    l.add( new Seen( i, first, z + lift * ( 1 - there ), there + ( 1 - there ) * open, false, joined ) ) ;
                     if( open > 0 ) high = z + lift * ( 1 - there ) ;
                 }
-                else if( there > 0 )                  l.add( new Seen( i, z + lift * 0.6 * ( 1 - there ), there, false ) ) ;
+                else if( there > 0 )                  l.add( new Seen( i, first, z + lift * 0.6 * ( 1 - there ), there, false, joined ) ) ;
                 else if( above == Above.OUTLINE && open > 0 ) {
                     l.add( new Seen( i, z, 1, true ) ) ;
                     high = z ;
@@ -688,7 +816,7 @@ public final class StackView extends JComponent {
             }
         }
         seen = l ;
-        Camera c = new Camera( w, h, yaw, pitch, w * 2.6 + depth * 0.9, 1, 0, 0, high / 2 ) ;
+        Camera c = new Camera( w, h, yaw, pitch, w * 2.6 + reach * 2, 1, 0, 0, 0 ) ;        // turned around the paper, which stays as it is when panes are added
         double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9 ;
         for( double at : new double[]{ 0, high } ) {
             double[] p = c.corners( at ) ;
@@ -699,8 +827,9 @@ public final class StackView extends JComponent {
                 y1 = Math.max( y1, p[i + 1] ) ;
             }
         }
-        double scale = Math.min( Math.max( 20, getWidth() - 2 * MARGIN ) / ( x1 - x0 ), Math.max( 20, getHeight() - 2 * MARGIN ) / ( y1 - y0 ) ) * zoom ;
-        camera = c.withScreen( scale, getWidth() / 2.0 + panX - ( x0 + x1 ) / 2 * scale, getHeight() / 2.0 + panY - ( y0 + y1 ) / 2 * scale ) ;
+        double room = Math.max( 20, getWidth() - 2 * MARGIN ), fit = Math.min( room / ( x1 - x0 ), Math.max( 20, getHeight() - 2 * MARGIN ) / ( y1 - y0 ) ), scale = fit * zoom ;
+        double aside = Math.max( -1, Math.min( 1, yaw / UNFOLD ) ) * ( room - ( x1 - x0 ) * fit ) / 2 ;      // the paper at the edge the panes come away from
+        camera = c.withScreen( scale, getWidth() / 2.0 + panX - aside * zoom - ( x0 + x1 ) / 2 * scale, getHeight() / 2.0 + panY - ( y0 + y1 ) / 2 * scale ) ;
     }
 
     private void render( Sheet paper, double device ) {
@@ -713,8 +842,8 @@ public final class StackView extends JComponent {
                 layers.add( new Layer( base( paper ), s.z(), 1, 0 ) ) ;
                 continue ;
             }
-            Sheet t = s.outline() ? null : sheet( s.place() ) ;
-            if( t != null ) layers.add( new Layer( t, s.z(), s.alpha(), tint ) ) ;
+            Sheet t = s.outline() ? null : s.first() < s.place() ? merged( s.first(), s.place() ) : sheet( s.place() ) ;
+            if( t != null ) layers.add( new Layer( t, s.z(), s.alpha(), tint * ( 1 - s.joined() ), s.joined() ) ) ;
         }
         double area = (double) getWidth() * getHeight() * n, k = moving ? Math.sqrt( 26e6 / ( cost * area ) ) : Math.sqrt( 320e6 / ( 4 * cost * area ) ) ;
         k = Math.max( 0.3, Math.min( moving ? 1 : device, k ) ) ;
@@ -782,7 +911,10 @@ public final class StackView extends JComponent {
         double open = unfolded() ;
         int line = (int) ( open * Math.max( 28, 110 - seen.size() * 2 ) ) ;
         for( Seen s : seen ) {
-            boolean marked = s.place() >= 0 && ( s.place() == hover || s.place() == chosen ) ;
+            boolean picked = false ;
+            for( int i = Math.max( 0, s.first() ); i <= s.place(); i++ ) picked |= isChosen( i ) ;
+            boolean marked = picked || s.has( hover ) ;
+            if( s.joined() == 1 && !marked ) continue ;
             if( open == 0 && !marked && s.place() >= 0 ) continue ;
             double[] c = camera.corners( s.z() ) ;
             Path2D p = new Path2D.Double() ;
@@ -790,7 +922,7 @@ public final class StackView extends JComponent {
             for( int i = 2; i < 8; i += 2 ) p.lineTo( c[i], c[i + 1] ) ;
             p.closePath() ;
             g.setStroke( new BasicStroke( marked ? 2.5f : 1f ) ) ;
-            g.setColor( s.place() == chosen && marked ? UiKeys.color( UiKeys.CHOSEN ) : marked ? UiKeys.color( UiKeys.REACHED )
+            g.setColor( picked ? UiKeys.color( UiKeys.CHOSEN ) : marked ? UiKeys.color( UiKeys.REACHED )
                         : new Color( 0, 0, 0, Math.max( 0, Math.min( 255, (int) ( line * ( s.outline() ? 1 : s.alpha() ) ) ) ) ) ) ;
             g.draw( p ) ;
         }
@@ -800,7 +932,7 @@ public final class StackView extends JComponent {
     /** How far making the panes is, over the stack. */
     private void say( Graphics2D g ) {
         int missing = store.getMissing(), all = store.getWanted(), failed = store.getFailed() ;
-        if( missing == 0 && failed == 0 ) return ;
+        if( missing <= FEW && failed == 0 ) return ;          // a few are there in a moment
         String s = missing > 0 ? "Computing the glass panes… " + ( all - missing ) + " of " + all
                                : failed + ( failed == 1 ? " pane" : " panes" ) + " could not be made: a picture is missing" ;
         g.setFont( UIManager.getFont( "Label.font" ) ) ;

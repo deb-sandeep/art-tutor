@@ -45,9 +45,12 @@ and run its `arttutor` script. `mvn test` runs the tests.
   the other over the sketch. Drag to turn the stack (⇧-drag to move it, pinch or ⌘-scroll to zoom; "Reset view" puts it back at its first angle, place and size); from the front the panes lie
   on each other and give the painting. You stand on one pane, and those above it are off: scroll, step, play, or drag the orange
   marker in the strip underneath to walk through the deck. The grey marker takes off panes at the bottom. "Above" hides, outlines or
-  lifts apart the panes over you. The axes at the bottom right turn with the
-  stack: drag them to turn it, click the end of one to look along it, or double-click between them to reset the view. "Fade" sets how long a pane takes to come or go. Panes are one per stage or one per group; right-click one to open it into its stages, join it
-  with the one below, hide it or see it alone. The panes are worked out the first time and kept in the tutorial's `panes` folder,
+  lifts apart the panes over you. The sketch stays at the
+  left, and the panes are added to the right of it. The axes at the bottom right turn with the
+  stack: drag them to turn it, click the end of one to look along it, or double-click between them to reset the view. "Fade" sets how long a pane takes to come or go. Panes are one per stage or one per group; right-click one to split it into its stages, merge
+  it with the one below or with its section, hide it or see it alone. To merge several, click the first in the strip, ⇧-click the last,
+  and press "Merge" (M). "Merge finished sections" makes one pane of a group as soon as you are past it, and "Keep apart" leaves only
+  the latest panes standing apart, with all before them merged into one. The panes are worked out the first time and kept in the tutorial's `panes` folder,
   which "Free up space…" can remove.
 - **Small picture windows**: right-click any picture, or press the button with a
   plus, to open it in a small window over the display. Open as many as you like;
