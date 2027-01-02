@@ -49,7 +49,8 @@ public final class StackPanel {
                                 all = new JButton( "All panes" ), reset = new JButton( "Reset view" ) ;
     private final JComboBox<Panes> kind  = new JComboBox<>() ;
     private final JComboBox<Above> above = new JComboBox<>( Above.values() ) ;
-    private final JSlider       spread = new JSlider( 30, 500 ) ;
+    private final JSlider       spread = new JSlider( 30, 500 ), fade = new JSlider( 0, (int) ( StackView.MAX_FADE * 10 ) ) ;
+    private final JLabel        lasts = new JLabel( "0.0 s" ) ;
     private final Timer         save = new Timer( 400, e -> save() ) ;
     private String              toSave, deck = "" ;     // the tutorial whose arrangement is still to be saved, and that
     private boolean             showing ;      // the controls are being set from the view
@@ -100,8 +101,18 @@ public final class StackPanel {
             if( !showing ) view.setSpread( spread.getValue() / 100.0 ) ;
         } ) ;
 
+        fade.setFocusable( false ) ;
+        fade.setPreferredSize( new Dimension( 110, fade.getPreferredSize().height ) ) ;
+        fade.setToolTipText( "How long a pane takes to fade in or out. While playing, never longer than each stage is shown." ) ;
+        fade.addChangeListener( e -> {
+            if( !showing ) view.setFade( fade.getValue() / 10.0 ) ;
+        } ) ;
+        lasts.setPreferredSize( lasts.getPreferredSize() ) ;
+        JPanel fading = named( "Fade:", fade ) ;
+        fading.add( lasts, BorderLayout.EAST ) ;
+
         JPanel row = new JPanel( new Wrapping() ) ;
-        for( Component c : new Component[]{ off, on, front, reset, only, ghost, sketch, named( "Panes:", kind ), named( "Above:", above ), named( "Apart:", spread ), all } ) row.add( c ) ;
+        for( Component c : new Component[]{ off, on, front, reset, only, ghost, sketch, named( "Panes:", kind ), named( "Above:", above ), named( "Apart:", spread ), fading, all } ) row.add( c ) ;
         controls.setBorder( BorderFactory.createEmptyBorder( 4, 4, 2, 4 ) ) ;
         controls.addComponentListener( new java.awt.event.ComponentAdapter() {
             @Override
@@ -178,6 +189,8 @@ public final class StackPanel {
         above.setSelectedItem( view.getAbove() ) ;
         above.setEnabled( !view.isOnly() ) ;
         spread.setValue( (int) Math.round( view.getSpread() * 100 ) ) ;
+        fade.setValue( (int) Math.round( view.getFade() * 10 ) ) ;
+        lasts.setText( fade.getValue() == 0 ? "off" : fade.getValue() / 10.0 + " s" ) ;
         spread.setEnabled( !view.isFront() && !view.isOnly() ) ;
         front.setSelected( view.isFront() ) ;
         only.setSelected( view.isOnly() ) ;

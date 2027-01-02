@@ -45,7 +45,7 @@ and run its `arttutor` script. `mvn test` runs the tests.
   the other over the sketch. Drag to turn the stack (⇧-drag to move it, pinch or ⌘-scroll to zoom; "Reset view" puts it back at its first angle, place and size); from the front the panes lie
   on each other and give the painting. You stand on one pane, and those above it are off: scroll, step, play, or drag the orange
   marker in the strip underneath to walk through the deck. The grey marker takes off panes at the bottom. "Above" hides, outlines or
-  lifts apart the panes over you. Panes are one per stage or one per group; right-click one to open it into its stages, join it
+  lifts apart the panes over you. "Fade" sets how long a pane takes to come or go. Panes are one per stage or one per group; right-click one to open it into its stages, join it
   with the one below, hide it or see it alone. The panes are worked out the first time and kept in the tutorial's `panes` folder,
   which "Free up space…" can remove.
 - **Small picture windows**: right-click any picture, or press the button with a

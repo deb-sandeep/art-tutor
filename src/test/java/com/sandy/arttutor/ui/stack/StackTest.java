@@ -95,6 +95,15 @@ public class StackTest {
     }
 
     @Test
+    public void fadesForAsLongAsAsked() {
+        assertEquals( 0, StackView.faded( 0, 2 ), 0 ) ;
+        assertTrue( StackView.faded( 1.9, 2 ) < 1 ) ;
+        assertEquals( 1, StackView.faded( 2, 2 ), 0 ) ;
+        assertEquals( 1, StackView.faded( 9, 2 ), 0 ) ;
+        assertEquals( "at once", 1, StackView.faded( 0, 0 ), 0 ) ;
+    }
+
+    @Test
     public void nothingIsDrawnBesideASheet() {
         int[] paper = new int[1200], out = new int[100 * 60] ;
         Renderer.draw( List.of( new Layer( Sheet.paper( paper, 40, 30 ), 20, 1, 0 ) ), new Camera( 40, 30, 1.2, 0.5, 120, 1, 50, 30, 0 ), 0xABCDEF, 1, true, out, 100, 60 ) ;

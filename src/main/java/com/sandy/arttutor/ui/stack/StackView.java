@@ -75,7 +75,7 @@ public final class StackView extends JComponent {
         }
     }
 
-    public static final double MAX_ZOOM = 8, MIN_ZOOM = 0.5 ;
+    public static final double MAX_ZOOM = 8, MIN_ZOOM = 0.5, MAX_FADE = 3 ;
     private static final int    LIGHT = 0xE9E9E9, WHITE = 0xFBFBFB, MARGIN = 26 ;      // the light has to come through the glass in the dark theme too
     private static final double UNFOLD = Math.toRadians( 14 ), MAX_YAW = Math.toRadians( 80 ), MAX_PITCH = Math.toRadians( 65 ) ;
     private static final double SIDE_YAW = Math.toRadians( 42 ), SIDE_PITCH = Math.toRadians( 12 ) ;
@@ -97,6 +97,9 @@ public final class StackView extends JComponent {
     private boolean only, ghost = true, sketch = true ;
 
     private double  pos ;                                        // how many panes are there now, on its way to where the user stands
+    private double  fade = 0.5 ;                                 // seconds for panes to come or go
+    private double  fadeFrom, fadeTo = -1 ;                      // the places the panes go between now; -1 when they don't
+    private long    fadeStart ;
     private double  toYaw, toPitch ;
     private boolean turning ;
     private int     hover = -1, chosen = -1 ;                    // places in the deck
@@ -223,6 +226,7 @@ public final class StackView extends JComponent {
     boolean    isSketch()       { return sketch ; }
     Above      getAbove()       { return above ; }
     double     getSpread()      { return spread ; }
+    double     getFade()        { return fade ; }
     int        getChosen()      { return chosen ; }
     int        getHover()       { return hover ; }
     boolean    isFront()        { return ( turning ? Math.abs( toYaw ) + Math.abs( toPitch ) : Math.abs( yaw ) + Math.abs( pitch ) ) < 1e-3 ; }
@@ -381,6 +385,12 @@ public final class StackView extends JComponent {
     void setSketch( boolean b )  { sketch = b ; altered() ; }
     void setSpread( double d )   { spread = Math.max( 0.3, Math.min( 5, d ) ) ; moving() ; altered() ; }
 
+    /** How long panes take to come or go, in seconds; 0 for at once. While playing it is never longer than a picture is shown. */
+    void setFade( double seconds ) {
+        fade = Math.max( 0, Math.min( MAX_FADE, seconds ) ) ;
+        onChange.run() ;
+    }
+
     /** Only the pane the user stands on, or the stack. */
     void setOnly( boolean b ) {
         only = b ;
@@ -451,7 +461,7 @@ public final class StackView extends JComponent {
 
     String lookText() {
         return String.join( ",", String.valueOf( yaw ), String.valueOf( pitch ), String.valueOf( sideYaw ), String.valueOf( sidePitch ), String.valueOf( spread ),
-                            above.name(), String.valueOf( only ), String.valueOf( ghost ), String.valueOf( sketch ) ) ;
+                            above.name(), String.valueOf( only ), String.valueOf( ghost ), String.valueOf( sketch ), String.valueOf( fade ) ) ;
     }
 
     void setLookText( String s ) {
@@ -471,6 +481,7 @@ public final class StackView extends JComponent {
             only      = Boolean.parseBoolean( p[6] ) ;
             ghost     = Boolean.parseBoolean( p[7] ) ;
             sketch    = Boolean.parseBoolean( p[8] ) ;
+            if( p.length > 9 ) fade = Math.max( 0, Math.min( MAX_FADE, Double.parseDouble( p[9] ) ) ) ;
         }
         catch( RuntimeException e ) {
             // as they are
@@ -543,7 +554,10 @@ public final class StackView extends JComponent {
             want() ;
             changed() ;
         }
-        if( !b ) step.stop() ;
+        if( !b ) {
+            step.stop() ;
+            fadeTo = -1 ;
+        }
     }
 
     private void paneReady() {
@@ -579,13 +593,25 @@ public final class StackView extends JComponent {
         if( !step.isRunning() ) step.start() ;
     }
 
+    /** How far a fade is, 0–1: it begins at once and ends gently. */
+    static double faded( double seconds, double lasts ) {
+        double left = lasts <= 0 ? 0 : Math.max( 0, 1 - seconds / lasts ) ;
+        return 1 - left * left ;
+    }
+
     private void animate() {
         long now = System.nanoTime() ;
         double near = 1 - Math.exp( -( now - last ) / 1e9 * 9 ) ;
         last = now ;
         double to = standing() ;
-        pos += ( to - pos ) * near ;
-        if( Math.abs( to - pos ) < 0.01 ) pos = to ;
+        if( pos != to && fadeTo != to ) {
+            fadeFrom  = pos ;
+            fadeTo    = to ;
+            fadeStart = now ;
+        }
+        double t = pos == to ? 1 : faded( ( now - fadeStart ) / 1e9, model.isPlaying() ? Math.min( fade, model.getSecondsPerPicture() ) : fade ) ;
+        pos = t >= 1 ? to : fadeFrom + ( to - fadeFrom ) * t ;
+        if( pos == to ) fadeTo = -1 ;
         if( turning ) {
             yaw   += ( toYaw - yaw ) * near ;
             pitch += ( toPitch - pitch ) * near ;
@@ -618,7 +644,7 @@ public final class StackView extends JComponent {
         List<Seen> l = new ArrayList<>() ;
         if( only ) {
             l.add( new Seen( -1, 0, 1, false ) ) ;
-            if( top >= 0 ) l.add( new Seen( top, gap * 0.5, 1, false ) ) ;
+            if( top >= 0 ) l.add( new Seen( top, gap * 0.5, Math.max( 0, 1 - Math.abs( pos - top - 1 ) ), false ) ) ;
         }
         else {
             l.add( new Seen( -1, 0, 1, false ) ) ;
